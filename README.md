@@ -1,15 +1,17 @@
 # Agent Zotero: An AI Agent Skill
 <img src="https://github.com/FATelarico/agent-zotero/blob/main/logo.png" width="320">
 
-
 A reusable skill for AI agents (tested in Codex) allowin them to interact with the user's Zotero library through the local API. The distinguishing feature of Agent Zotero is that it teaches AI agents how to turn an arbitrary URL pointing to a non-standard source (e.g., think tank report, technical document) and fill-in the metadata following the conventions established by similar bibliographic entries in the user's library (or a specific collection).
 
-The requirements to use this sklill are:
+## Example agent workflows
 
-- Python [3.10+](https://docs.python.org/3/whatsnew/3.10.html) and the standard library;
-- Zotero v. [10+](https://www.zotero.org/blog/zotero-10/);
-	- [Better BibTeX](https://github.com/retorquere/zotero-better-bibtex/releases) gives access to additional features.
-- An AI agent harness (tested on [ChatGPT Community](https://github.com/ilysenko/codex-desktop-linux).
+Ask your agent to:
+
+- Find relevant references in my Zotero library and show their metadata and DOIs.
+- Retrieve the indexed text available for a specific Zotero attachment.
+- Preview synchronizing selected references into my manuscript's `references.bib`.
+- Replace a specific citation placeholder with a verified Zotero citation.
+- Preview importing a BibTeX file into a chosen Zotero collection and identify likely duplicates first.
 
 ## Why this skill?
 
@@ -17,6 +19,15 @@ This skill differs from other backend/interfaces to Zotero:
 
 - Agent Zotero implements partly a different  backend that is faster and simpler than [`pyzotero`](https://github.com/urschrei/pyzotero) since reads from the [local API](https://www.zotero.org/support/dev/web_api/v3/local_api) do not require authentication and writes acquite consent via a pop-up window.
 - Agent Zotero and [`zotero-use`](https://github.com/drguptavivek/zotero-use) share some of features: both allow AI agents to read from and search through the library as well as write to it. However, `zotero-use` is heavier (e.g., it implements an MCP for semantic searches) and narrower (i.e., it focuses on inserting citations in MS Word `docx` files). Conversely, Agent Zotero delegates semantic searches to the LLM and focuses on creating new bibliographic items from unstructured/non-standard sources through URL mining in the same style as comparable entries from a specified collection. 
+
+## Requirements
+
+The requirements to use this sklill are:
+
+- Python [3.10+](https://docs.python.org/3/whatsnew/3.10.html) and the standard library;
+- Zotero v. [10+](https://www.zotero.org/blog/zotero-10/);
+	- [Better BibTeX](https://github.com/retorquere/zotero-better-bibtex/releases) gives access to additional features.
+- An AI agent harness (tested on [ChatGPT Community](https://github.com/ilysenko/codex-desktop-linux).
 
 ## Package contents
 
