@@ -1,0 +1,56 @@
+# Zotero Local API route notes
+
+Primary documentation:
+
+- Zotero Local API: https://www.zotero.org/support/dev/web_api/v3/local_api
+- API basics, resources, query parameters, and item export formats: https://www.zotero.org/support/dev/web_api/v3/basics
+- Write requests (Zotero 10+ local API): https://www.zotero.org/support/dev/web_api/v3/write_requests
+- Indexed full-text content: https://www.zotero.org/support/dev/web_api/v3/fulltext_content
+- Better BibTeX JSON-RPC: https://retorque.re/zotero-better-bibtex/exporting/json-rpc/
+
+The helper pins all Zotero API calls to `http://localhost:23119/api/` and `users/0` (the local user's library). It disables environment-configured proxies, rejects redirects, and validates every request and pagination URL. It never uses `https://api.zotero.org`, credentials for the Web API, or remote fallbacks.
+
+## Read endpoints used
+
+| Purpose | Route | Notes |
+| --- | --- | --- |
+| Detect API/version | `GET /api/` | Read `Zotero-API-Version`, `Zotero-Schema-Version`, and (Zotero 10+) `Zotero-Server-ID` headers. The body need not be JSON. |
+| Items | `GET /api/users/0/items` | Supports `q`, `qmode`, `itemType`, `tag`, `itemKey`, `limit`, and `start`. |
+| Top-level items | `GET /api/users/0/items/top` | Used for library scans and duplicate checks to avoid recursively listing child attachments/notes. |
+| One item | `GET /api/users/0/items/{itemKey}` | Zotero item key is not a BibTeX citation key. |
+| Child records | `GET /api/users/0/items/{itemKey}/children` | Includes child attachment and note metadata. |
+| Collections | `GET /api/users/0/collections`, `GET /api/users/0/collections/{collectionKey}` | Collection records include `parentCollection`; helper builds paths. |
+| Items in collection | `GET /api/users/0/collections/{collectionKey}/items` | Used to select export/sync scope. |
+| Tags | `GET /api/users/0/tags` | Tag metadata may include `meta.numItems`. |
+| Indexed full text | `GET /api/users/0/items/{attachmentKey}/fulltext` | `attachmentKey` must identify an attachment with indexed text. A 404 means no text was found or the attachment is missing. The helper never fetches the attachment binary. |
+| Search within a saved search | `/api/users/0/searches/{searchKey}/items` | Documented local-only route; not currently exposed as a dedicated CLI command. |
+
+## Search and pagination
+
+- `q` defaults to Zotero's `titleCreatorYear` quicksearch. `qmode=everything` broadens local quicksearch and includes indexed full text where Zotero supports it. The local implementation can return different results from the Web API.
+- `itemType` and `tag` accept Zotero's documented boolean search syntax. Repeated `tag` parameters are ANDed by Zotero.
+- Year filtering is performed locally on returned item dates because there is no dedicated year query parameter in the item search API.
+- DOI search uses local quicksearch with `qmode=everything`, verifies exact DOI equality, and falls back to a metadata-only scan of top-level items if quicksearch did not find the DOI. Generic identifier search also verifies exact local DOI, ISBN, ISSN, URL, archive/accession/report identifier, and labeled Extra-field values, with a local metadata fallback. It does not invent or remotely resolve identifiers.
+- Local API results are not paginated by default, but `limit`, `start`, `Total-Results`, and `Link` headers are supported. The helper follows pagination links only when they remain on the same loopback host, port 23119, and `/api/` path. It does not follow redirects.
+- `format=bibtex` and `format=ris` are item export formats; export requests are chunked to at most 50 item keys. Zotero's standard BibTeX exporter may generate keys at export time. Those keys are not equivalent to persistent Better BibTeX keys.
+
+## Better BibTeX optional endpoints
+
+The extension exposes `POST http://localhost:23119/better-bibtex/json-rpc`.
+
+- `api.ready` reports Zotero and Better BibTeX versions.
+- `item.citationkey` resolves existing citation keys for Zotero item keys.
+- `item.export` exports by citation key using the `Better BibTeX` translator.
+
+The helper uses these routes only when the extension responds. It does not create or regenerate keys. If the extension is unavailable or returns no key, the helper reports that limitation and does not pretend a generated Zotero key is a verified persistent key.
+
+## Write endpoints and safeguards
+
+Local writes are supported in Zotero 10+ and require a local API key granted at runtime. The helper's write surface is intentionally restricted to:
+
+1. `POST /api/local/authorize` after `--confirm`, with `Zotero-Server-ID`.
+2. `POST /api/users/0/items` to create items only, after a dry run and explicit `--confirm`.
+
+It does not expose `PUT`, `PATCH`, or `DELETE` for Zotero records, and it never silently modifies or removes existing items. Before each item-create batch, the helper reads `Last-Modified-Version` and sends it as `If-Unmodified-Since-Version`, in addition to `Zotero-Server-ID` and the local `Zotero-API-Key`. If the version header is missing or the precondition fails, it stops rather than making an unguarded write. Import is batched at 50 records per request; Zotero may show an authorization prompt for each batch. The actual per-record `successful`, `unchanged`, and `failed` response is preserved in the result.
+
+BibTeX/RIS import is implemented as a conservative field mapping into Zotero's documented editable JSON object schema, not as Zotero's full translator import engine. Unsupported BibTeX/RIS fields, BibTeX string macros, and crossrefs are reported rather than claimed to be fully imported. Incoming BibTeX keys are recorded as `Imported BibTeX key` provenance in Extra; they are not assigned as Zotero item keys or asserted to be Better BibTeX keys. For complete Zotero translator semantics, use Zotero's own import UI when the mapping warnings are unacceptable.

@@ -1,0 +1,46 @@
+---
+name: zotero-local-api
+description: Use Zotero Desktop's local API to search and inspect a reference library, retrieve indexed attachment text, export BibTeX/RIS, work with verified citation keys, synchronize references.bib, insert manuscript citations, or explicitly import bibliographic records. Use for Zotero, local references, Better BibTeX, citation keys, bibliographies, and Zotero-indexed full text.
+---
+
+# Zotero Local API
+
+Use the helper script for deterministic API operations instead of hand-assembling HTTP requests. The helper uses Python 3.10+ and the standard library and is installed with this skill.
+
+```sh
+SKILL_ROOT="$HOME/.agents/skills/zotero-local-api"
+python3 "$SKILL_ROOT/scripts/zotero_local.py" diagnose --json
+```
+
+If the installed skill path differs, use the path reported by skill discovery. Read [references/usage.md](references/usage.md) for command examples, [references/api-routes.md](references/api-routes.md) before using less-obvious API features, and [references/troubleshooting.md](references/troubleshooting.md) when diagnostics fail.
+
+## Operating rules
+
+1. **Local-only:** the helper permits requests only to the loopback Zotero service on port `23119`. Do not replace it with the Zotero Web API, send library content to an external host, or follow redirects to files or other hosts.
+2. **Read-only by default:** diagnostics, listing, search, metadata retrieval, children, indexed full text, duplicate/incomplete checks, and exports do not write to Zotero. `fulltext` requests only Zotero's indexed text endpoint; it does not download PDF binaries or prove that a paper was read beyond the returned text.
+3. **Treat Zotero item keys and citation keys as different identifiers.** Zotero item keys are eight-character keys such as `ABCD2345`; BibTeX/Better BibTeX citation keys are separate strings. Prefer keys returned by Better BibTeX JSON-RPC. Label keys from Zotero's standard BibTeX export as generated and potentially unstable. Never invent a citation key.
+4. **Verify citation matches:** use an explicit Zotero item key or exact DOI when possible. Title matching must be exact after normalization and must identify one record only. Do not cite from a vague title match. If no existing key is available, ask whether the user wants to enable Better BibTeX or explicitly accept a Zotero-generated key.
+5. **Manuscript edits are opt-in:** `sync-bib` and `insert-citation` preview by default. Only pass `--write` after the user explicitly asks for the edit and the target path, records, keys, and placeholder are unambiguous. When a manuscript uses `references.bib`, preview and synchronize that bibliography first, then pass `--bib-file references.bib` to `insert-citation` so the key is verified present before editing the manuscript. BibTeX sync adds entries and refuses same-key/different-content conflicts unless the user explicitly permits replacement with `--overwrite-existing`. Never remove unrelated entries.
+6. **Zotero writes require explicit confirmation:** `import-records` is a dry run unless `--confirm` is supplied. Before using `--confirm`, present the record list, duplicates skipped, and exact destination collection (or library root), and obtain confirmation unless the user already specified both unambiguously. The helper then requests Zotero's own local write authorization; if Zotero denies it, stop. It never updates or deletes existing records.
+7. **Avoid duplicates:** imports compare DOI first, then normalized title + year + first author. This is a conservative heuristic, not proof of identity. Review the dry-run list. Source BibTeX keys are not Zotero item keys and are not automatically installed as Better BibTeX keys.
+8. **Be honest about evidence:** report whether the data came from metadata, an abstract, an attachment record, or indexed full text. Do not claim to have read a paper if only its metadata or abstract was retrieved. Never invent publication details, page numbers, quotations, or evidence.
+9. **Report partial writes accurately:** for imports, inspect the returned `result.successful`, `result.unchanged`, and `result.failed` data. A request returning HTTP 200 may still contain per-record failures. Never report all records imported unless the response confirms that.
+
+## Common workflows
+
+- Diagnose API access: `diagnose --json`.
+- Browse: `list-items`, `list-collections`, `list-tags`, `get-item ITEM_KEY`, `children ITEM_KEY`.
+- Search: `search "exact phrase"`, `search --doi 10.xxxx/xxxxx`, `search --identifier 9781402894626`, or filter with `--item-type`, `--year`, `--tag`, and `--collection-key`. Generic identifiers are matched against local DOI, ISBN, ISSN, URL, archive/accession/report identifiers, and explicitly labeled identifier lines in Extra. Use `--qmode everything` only when a broader local quicksearch, including indexed text where Zotero supports it, is intended.
+- Full text: `fulltext ITEM_KEY`; prefer a specific parent item or attachment, never sweep an entire library for PDF text without explicit scope.
+- Export: `export --format bibtex --item-key ITEM_KEY`; `export --format ris --collection-key COLLECTION_KEY`; or `export --format bibtex --all --output library.bib`. Existing output files are protected unless `--overwrite` is supplied.
+- Synchronize BibTeX: `sync-bib --output path/to/references.bib --item-key ITEM_KEY` previews by default. Use `--write` only after review. If Better BibTeX is unavailable, stable-key sync is blocked unless the user explicitly accepts `--allow-generated-keys`.
+- Insert a citation: `insert-citation --file paper.tex --placeholder '[[CITE:method]]' --doi 10.xxxx/xxxxx --style latex --bib-file references.bib` previews by default; `--write` replaces exactly one placeholder. `--identifier` accepts ISBN/ISSN/PMID/arXiv IDs and other supported local metadata identifiers. Use `--author` only when that exact author uniquely identifies a record; otherwise disambiguate by DOI, exact title, or item key. Markdown style emits `[@key]`.
+- Import: `import-records --file refs.bib --collection-key COLLECTION_KEY` previews by default. Use `--library-root` only when root placement is intended. After review and confirmation, rerun with `--confirm`.
+
+## Output and exit codes
+
+Use `--json` for a stable envelope: successful operations return `ok`, `command`, `data`, and `warnings`; failures return `ok: false`, `command`, and an `error` object. Exit codes: `0` success; `2` invalid input or safety guard; `3` connection failure; `4` API/protocol error; `5` no exact match or required data; `6` conflict or partial write failure; `7` local file I/O error; `130` interrupted (inspect Zotero before retrying if a write was in progress). Human-readable output is intended for interactive use; `export` without `--output` writes the raw export to stdout.
+
+## Installation and environment limits
+
+The skill follows the [current Codex skill conventions](https://developers.openai.com/codex/skills) and uses the user-level location `${HOME}/.agents/skills/zotero-local-api`. Zotero Local API access must be enabled in Zotero Settings > Advanced > “Allow other applications on this computer to communicate with Zotero”. Local API writes require Zotero 10+ and a user-granted local API key. Better BibTeX features require that extension to be installed and enabled. A missing endpoint or extension must be reported, not simulated.
