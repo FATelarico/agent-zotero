@@ -1,5 +1,5 @@
 # Agent Zotero: An AI Agent Skill
-
+<img src="https://github.com/FATelarico/agent-zotero/blob/main/logo.png" width="320">
 
 
 A reusable skill for AI agents (tested in Codex) allowin them to interact with the user's Zotero library through the local API. The distinguishing feature of Agent Zotero is that it teaches AI agents how to turn an arbitrary URL pointing to a non-standard source (e.g., think tank report, technical document) and fill-in the metadata following the conventions established by similar bibliographic entries in the user's library (or a specific collection).
