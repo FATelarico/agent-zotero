@@ -2,8 +2,7 @@
 
 <img width="2230" height="1254" alt="image" src="https://github.com/user-attachments/assets/155122ed-29c5-4527-aeff-e720b870d92f" />
 
-
-A reusable skill for AI agents (tested in Codex) allowin them to interact with the user's Zotero library through the local API. The distinguishing feature of Agent Zotero is that it teaches AI agents how to turn an arbitrary URL pointing to a non-standard source (e.g., think tank report, technical document) and fill-in the metadata following the conventions established by similar bibliographic entries in the user's library (or a specific collection).
+A reusable skill for AI agents (tested with Codex) that lets them interact with a user's Zotero library through the local API. Its main feature is helping agents turn URLs to non-standard sources, such as think-tank reports and technical documents, into bibliographic records. The metadata is completed using the conventions found in comparable entries in the user's library or in a specified collection.
 
 ## Example agent workflows
 
@@ -11,31 +10,35 @@ Ask your agent to:
 
 - Find relevant references in my Zotero library and show their metadata and DOIs.
 - Retrieve the indexed text available for a specific Zotero attachment.
-- Preview synchronizing selected references into my manuscript's `references.bib`.
-- Replace a specific citation placeholder with a verified Zotero citation.
+- Preview synchronising selected references into my manuscript's `references.bib`.
+- Replace a citation placeholder with a verified Zotero citation.
 - Preview importing a BibTeX file into a chosen Zotero collection and identify likely duplicates first.
+- Create a bibliographic item from a URL and use comparable entries in my library to guide its metadata.
 
 ## Why this skill?
 
-This skill differs from other backend/interfaces to Zotero:
+Agent Zotero takes a different approach from other Zotero backends and integrations:
 
-- Agent Zotero implements partly a different  backend that is faster and simpler than [`pyzotero`](https://github.com/urschrei/pyzotero) since reads from the [local API](https://www.zotero.org/support/dev/web_api/v3/local_api) do not require authentication and writes acquite consent via a pop-up window.
-- Agent Zotero and [`zotero-use`](https://github.com/drguptavivek/zotero-use) share some of features: both allow AI agents to read from and search through the library as well as write to it. However, `zotero-use` is heavier (e.g., it implements an MCP for semantic searches) and narrower (i.e., it focuses on inserting citations in MS Word `docx` files). Conversely, Agent Zotero delegates semantic searches to the LLM and focuses on creating new bibliographic items from unstructured/non-standard sources through URL mining in the same style as comparable entries from a specified collection. 
+- **Local API:** Agent Zotero uses Zotero's local API rather than the Zotero Web API used by [`pyzotero`](https://github.com/urschrei/pyzotero). Reads through the local API do not require Web API credentials, while write operations request authorisation through Zotero. This keeps the interaction local and avoids the need to manage API credentials.
+- **Different focus from `zotero-use`:** Agent Zotero and [`zotero-use`](https://github.com/drguptavivek/zotero-use) share some functionality: both allow AI agents to search, read and write to a Zotero library. However, `zotero-use` includes an MCP for semantic searches and focuses on inserting citations into MS Word `.docx` files. Agent Zotero instead delegates semantic search to the LLM and focuses on creating bibliographic items from URLs to non-standard sources, using comparable entries from the library or a selected collection to guide the metadata.
 
 ## Requirements
 
-The requirements to use this sklill are:
-
-- Python [3.10+](https://docs.python.org/3/whatsnew/3.10.html) and the standard library;
-- Zotero v. [10+](https://www.zotero.org/blog/zotero-10/);
-	- [Better BibTeX](https://github.com/retorquere/zotero-better-bibtex/releases) gives access to additional features.
-- An AI agent harness (tested on [ChatGPT Community](https://github.com/ilysenko/codex-desktop-linux).
+- Python [3.10+](https://docs.python.org/3/whatsnew/3.10.html) and the standard library.
+- Zotero Desktop [10+](https://www.zotero.org/blog/zotero-10/).
+- [Better BibTeX](https://github.com/retorquere/zotero-better-bibtex/releases) is optional and provides access to additional citation-key functionality.
+- An AI agent harness that supports skills. The skill has been tested with Codex; for Linux, see the [community Codex Desktop build](https://github.com/ilysenko/codex-desktop-linux).
 
 ## Package contents
 
-- `SKILL.md` — Codex skill instructions and safety rules.
-- `scripts/zotero_local.py` — command-line helper.
-- `references/` — API route notes, examples, and troubleshooting.
+- `SKILL.md` — agent instructions and safety rules.
+- `scripts/zotero_local.py` — backward-compatible command-line entry point.
+- `scripts/zotero_skill/common.py` — shared errors, URL guards, validation and normalisation.
+- `scripts/zotero_skill/api.py` — local HTTP client, diagnostics, discovery and search.
+- `scripts/zotero_skill/bibliography.py` — BibTeX/RIS parsing, export, import planning and synchronisation.
+- `scripts/zotero_skill/manuscript.py` — safe file operations and citation-source verification.
+- `scripts/zotero_skill/cli.py` — argument parsing, command orchestration and output formatting.
+- `references/` — API route notes, examples and troubleshooting.
 - `tests/test_zotero_local.py` — mocked unit tests; they do not modify a Zotero library.
 
 ## Install for the current user
@@ -48,7 +51,7 @@ cp -R zotero-local-api "$HOME/.agents/skills/zotero-local-api"
 python3 "$HOME/.agents/skills/zotero-local-api/scripts/zotero_local.py" diagnose --json
 ```
 
-If a directory with this name already exists, back it up or inspect it before copying over it. The skill is normally discovered by Codex from `$HOME/.agents/skills/zotero-local-api/SKILL.md`; restart or refresh the Codex session if the skill does not appear.
+If a directory with this name already exists, back it up or inspect it before copying over it. Codex normally discovers the skill from `$HOME/.agents/skills/zotero-local-api/SKILL.md`; restart or refresh the session if the skill does not appear.
 
 ## Verify the package
 
@@ -59,22 +62,24 @@ python3 "$HOME/.agents/skills/zotero-local-api/scripts/zotero_local.py" --help
 
 ## Enable Zotero Local API
 
-In Zotero Desktop, click *Settings* → *Advanced* and tick the box by *Allow other applications on this computer to communicate with Zotero*. Run `diagnose --json` again. The helper restricts HTTP requests to the loopback interfae and Zotero's standard port (`23119`).
+In Zotero Desktop, open **Settings → Advanced** and enable **Allow other applications on this computer to communicate with Zotero**. Run `diagnose --json` again. The helper restricts HTTP requests to the local Zotero service on the loopback interface and its standard port (`23119`); it does not use Zotero Web API credentials.
 
-Some optional functionality depends on the specific version of the Zotero Desktop application and extensions. Local API writes require supported Zotero authorization; access to Better BibTeX citation keys requires the extension to be installed and running.
+Some functionality depends on your version of Zotero Desktop or on installed extensions. Local API writes require supported Zotero authorisation. Access to Better BibTeX citation keys requires Better BibTeX to be installed and running.
 
-Read `references/troubleshooting.md` and `references/api-routes.md` for details.
+For more details, see `references/troubleshooting.md` and `references/api-routes.md`.
 
 ## Safety defaults
 
-To prevent the AI agent from damaging the library, the following operations use read-only permissions:
+The following operations are read-only:
 
-- searching acrossing the library;
-- retrieving metadata from a bibliographic item;
-- retrieving from indexed full-text;,
-- exporting to supported formats.
+- Searching the library.
+- Retrieving bibliographic metadata.
+- Retrieving indexed full text.
+- Exporting to supported formats.
 
-Furthermore, some safegueards are implemented even when attempting to write files or change the library:
+Operations that can change the library or files have additional safeguards:
 
-- imports are executed as dry-runs and require explicit human confirmation;
-- synchronising the references in a markdown or LaTeX document are just previewed nd require explicit authorisation.
+- Imports run as dry-runs by default and require explicit confirmation with `--confirm`.
+- Manuscript bibliography synchronisation and citation insertion are previewed by default. The `--write` flag is required to modify files.
+
+Review the proposed targets and changes before authorising any write.

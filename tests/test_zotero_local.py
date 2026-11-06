@@ -10,6 +10,7 @@ from unittest import mock
 SCRIPT_DIR = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPT_DIR))
 import zotero_local as zl
+from zotero_skill import api as api_module, cli as cli_module
 
 
 class FakeResponse:
@@ -69,7 +70,7 @@ class ZoteroLocalTests(unittest.TestCase):
         def responder(request, timeout):
             raise urllib.error.HTTPError(request.full_url, 403, "Forbidden", {}, io.BytesIO(b"disabled"))
         client = zl.ZoteroClient(opener=FakeOpener(responder))
-        with mock.patch.object(zl, "_detect_zotero_installation", return_value={"status": "not_detected", "paths": [], "process_detected": False}):
+        with mock.patch.object(api_module, "_detect_zotero_installation", return_value={"status": "not_detected", "paths": [], "process_detected": False}):
             result = zl.diagnose(client)
         self.assertEqual(result["local_api"]["status"], "disabled_or_forbidden")
         self.assertEqual(result["local_api"]["diagnosis"], "local_api_disabled_or_forbidden")
@@ -88,7 +89,7 @@ class ZoteroLocalTests(unittest.TestCase):
             },
         }
         def responder(request, timeout):
-            if "/users/0/items?" in request.full_url:
+            if "/users/0/items/top?" in request.full_url:
                 return json_response([item], request, headers={"Total-Results": "1"})
             raise AssertionError(f"Unexpected request {request.full_url}")
         client = NoBBTClient(opener=FakeOpener(responder))
@@ -121,6 +122,95 @@ class ZoteroLocalTests(unittest.TestCase):
         with self.assertRaises(zl.InputError):
             zl.search_items(client, doi="not-a-doi")
 
+
+    def test_identifier_search_returns_exact_quicksearch_match_without_library_scan(self):
+        item = {"key": "ABCD2345", "data": {
+            "itemType": "journalArticle", "title": "Exact DOI Match", "DOI": "10.1234/example",
+            "creators": [],
+        }}
+
+        def responder(request, timeout):
+            parsed = zl.urllib.parse.urlsplit(request.full_url)
+            query = zl.urllib.parse.parse_qs(parsed.query)
+            self.assertTrue(parsed.path.endswith("/users/0/items/top"))
+            self.assertEqual(query.get("q"), ["10.1234/example"])
+            self.assertEqual(query.get("qmode"), ["everything"])
+            return json_response([item], request, headers={"Total-Results": "1"})
+
+        opener = FakeOpener(responder)
+        client = NoBBTClient(opener=opener)
+        result = zl.search_items(client, doi="10.1234/example")
+        self.assertEqual([row["item_key"] for row in result["items"]], ["ABCD2345"])
+        self.assertEqual(len(opener.requests), 1, "an exact quicksearch match must avoid a full-library fallback scan")
+
+    def test_identifier_search_falls_back_to_top_level_only_after_no_exact_match(self):
+        nonmatch = {"key": "BCDE3456", "data": {"itemType": "book", "title": "Quicksearch false positive", "creators": []}}
+        exact = {"key": "CDEF4567", "data": {"itemType": "book", "title": "Exact ISBN Match", "ISBN": "9781402894626", "creators": []}}
+        child = {"key": "DEFG5678", "data": {"itemType": "attachment", "title": "PDF", "ISBN": "9781402894626", "creators": []}}
+
+        def responder(request, timeout):
+            parsed = zl.urllib.parse.urlsplit(request.full_url)
+            query = zl.urllib.parse.parse_qs(parsed.query)
+            self.assertTrue(parsed.path.endswith("/users/0/items/top"), "identifier lookup must never scan child-record endpoints")
+            if "q" in query:
+                return json_response([nonmatch], request, headers={"Total-Results": "1"})
+            return json_response([exact, child], request, headers={"Total-Results": "2"})
+
+        opener = FakeOpener(responder)
+        client = NoBBTClient(opener=opener)
+        result = zl.search_items(client, identifier="9781402894626")
+        self.assertEqual([row["item_key"] for row in result["items"]], ["CDEF4567"])
+        self.assertEqual(len(opener.requests), 2)
+        fallback_query = zl.urllib.parse.parse_qs(zl.urllib.parse.urlsplit(opener.requests[1].full_url).query)
+        self.assertNotIn("q", fallback_query)
+        self.assertNotIn("qmode", fallback_query)
+
+    def test_explicit_everything_search_keeps_child_records_available(self):
+        attachment = {"key": "ABCD2345", "data": {"itemType": "attachment", "title": "Matched PDF", "creators": []}}
+
+        def responder(request, timeout):
+            parsed = zl.urllib.parse.urlsplit(request.full_url)
+            query = zl.urllib.parse.parse_qs(parsed.query)
+            self.assertTrue(parsed.path.endswith("/users/0/items"))
+            self.assertNotIn("/items/top", parsed.path)
+            self.assertEqual(query.get("qmode"), ["everything"])
+            return json_response([attachment], request, headers={"Total-Results": "1"})
+
+        client = NoBBTClient(opener=FakeOpener(responder))
+        result = zl.search_items(client, query="Matched PDF", qmode="everything")
+        self.assertEqual(result["items"][0]["item_type"], "attachment")
+
+    def test_year_filter_scans_top_level_items_only(self):
+        item = {"key": "ABCD2345", "meta": {"parsedDate": "2020"},
+                "data": {"itemType": "book", "title": "Year Match", "date": "2020", "creators": []}}
+
+        def responder(request, timeout):
+            parsed = zl.urllib.parse.urlsplit(request.full_url)
+            self.assertTrue(parsed.path.endswith("/users/0/items/top"))
+            self.assertNotIn("/items?", parsed.path)
+            return json_response([item], request, headers={"Total-Results": "1"})
+
+        client = NoBBTClient(opener=FakeOpener(responder))
+        result = zl.search_items(client, year="2020")
+        self.assertEqual([row["item_key"] for row in result["items"]], ["ABCD2345"])
+        self.assertEqual(len(client.opener.requests), 1)
+
+    def test_list_items_metadata_query_uses_top_level_endpoint(self):
+        item = {"key": "ABCD2345", "data": {"itemType": "book", "title": "List Items Match", "creators": []}}
+
+        def responder(request, timeout):
+            parsed = zl.urllib.parse.urlsplit(request.full_url)
+            self.assertTrue(parsed.path.endswith("/users/0/items/top"))
+            return json_response([item], request, headers={"Total-Results": "1"})
+
+        client = NoBBTClient(opener=FakeOpener(responder))
+        args = zl.argparse.Namespace(command="list-items", query="List Items Match", qmode="titleCreatorYear",
+                                     item_type=None, tag=[], collection_key=None, year=None,
+                                     all_records=False, limit=25, start=0)
+        result, warnings = zl.run_command(args, client)
+        self.assertEqual(result["returned"], 1)
+        self.assertEqual(len(client.opener.requests), 1)
+
     def test_normalization_parses_extra_citation_key_without_confusing_item_key(self):
         item = {"key": "ABCD2345", "data": {"itemType": "book", "title": "Book", "extra": "Citation Key: verifiedKey2020", "creators": []}}
         normalized = zl.normalize_item(item)
@@ -144,13 +234,90 @@ class ZoteroLocalTests(unittest.TestCase):
         self.assertEqual(len(records), 3)
         self.assertEqual(len(opener.requests), 2)
 
+    def test_fetch_all_uses_unpaginated_local_api_by_default(self):
+        records = [
+            {"key": "ABCD2345", "data": {"itemType": "book", "title": "One"}},
+            {"key": "BCDE3456", "data": {"itemType": "book", "title": "Two"}},
+            {"key": "CDEF4567", "data": {"itemType": "book", "title": "Three"}},
+        ]
+
+        def responder(request, timeout):
+            query = zl.urllib.parse.parse_qs(zl.urllib.parse.urlsplit(request.full_url).query)
+            self.assertNotIn("limit", query)
+            self.assertNotIn("start", query)
+            return json_response(records, request)
+
+        opener = FakeOpener(responder)
+        client = zl.ZoteroClient(opener=opener)
+        result = client.fetch_all("users/0/items/top")
+        self.assertEqual([item["key"] for item in result], ["ABCD2345", "BCDE3456", "CDEF4567"])
+        self.assertEqual(len(opener.requests), 1)
+
+    def test_fetch_all_recovers_if_unpaginated_response_is_partial(self):
+        first = [{"key": "ABCD2345", "data": {"itemType": "book", "title": "One"}}]
+        remainder = [
+            {"key": "BCDE3456", "data": {"itemType": "book", "title": "Two"}},
+            {"key": "CDEF4567", "data": {"itemType": "book", "title": "Three"}},
+        ]
+
+        def responder(request, timeout):
+            query = zl.urllib.parse.parse_qs(zl.urllib.parse.urlsplit(request.full_url).query)
+            if "start" not in query and "limit" not in query:
+                return json_response(first, request, headers={"Total-Results": "3"})
+            self.assertEqual(query.get("start"), ["1"])
+            self.assertEqual(query.get("limit"), ["100"])
+            return json_response(remainder, request, headers={"Total-Results": "3"})
+
+        opener = FakeOpener(responder)
+        client = zl.ZoteroClient(opener=opener)
+        result = client.fetch_all("users/0/items/top", params={"itemType": "book"})
+        self.assertEqual(len(result), 3)
+        self.assertEqual(len(opener.requests), 2)
+        self.assertIn("itemType=book", opener.requests[0].full_url)
+
+    def test_fetch_all_max_items_uses_bounded_request(self):
+        records = [
+            {"key": "ABCD2345", "data": {"itemType": "book", "title": "One"}},
+            {"key": "BCDE3456", "data": {"itemType": "book", "title": "Two"}},
+            {"key": "CDEF4567", "data": {"itemType": "book", "title": "Three"}},
+        ]
+
+        def responder(request, timeout):
+            query = zl.urllib.parse.parse_qs(zl.urllib.parse.urlsplit(request.full_url).query)
+            self.assertEqual(query.get("limit"), ["3"])
+            self.assertEqual(query.get("start"), ["0"])
+            return json_response(records, request, headers={"Total-Results": "10"})
+
+        opener = FakeOpener(responder)
+        client = zl.ZoteroClient(opener=opener)
+        result = client.fetch_all("users/0/items/top", max_items=3)
+        self.assertEqual(len(result), 3)
+        self.assertEqual(len(opener.requests), 1)
+
     def test_fetch_all_rejects_external_pagination_link(self):
         def responder(request, timeout):
             return json_response([{"key": "ABCD2345", "data": {"itemType": "book", "title": "One"}}], request,
                                  headers={"Total-Results": "2", "Link": '<https://example.com/api/users/0/items?start=1>; rel="next"'})
         client = zl.ZoteroClient(opener=FakeOpener(responder))
         with self.assertRaises(zl.SafetyError):
-            client.fetch_all("users/0/items", page_size=1)
+            client.fetch_all("users/0/items")
+
+    def test_search_all_records_uses_unpaginated_path(self):
+        item = {"key": "ABCD2345", "data": {"itemType": "book", "title": "Local full scan", "creators": []}}
+
+        def responder(request, timeout):
+            query = zl.urllib.parse.parse_qs(zl.urllib.parse.urlsplit(request.full_url).query)
+            self.assertEqual(query.get("q"), ["Local full scan"])
+            self.assertNotIn("limit", query)
+            self.assertNotIn("start", query)
+            return json_response([item], request, headers={"Total-Results": "1"})
+
+        opener = FakeOpener(responder)
+        client = NoBBTClient(opener=opener)
+        result = zl.search_items(client, query="Local full scan", all_records=True)
+        self.assertEqual(result["returned"], 1)
+        self.assertTrue(result["complete_scan"])
+        self.assertEqual(len(opener.requests), 1)
 
     def test_external_hosts_and_wrong_ports_are_blocked(self):
         with self.assertRaises(zl.SafetyError):
@@ -170,6 +337,115 @@ class ZoteroLocalTests(unittest.TestCase):
         client = zl.ZoteroClient(opener=FakeOpener(responder))
         with self.assertRaises(zl.NoMatchError):
             client.get_item_raw("ABCD2345")
+
+    def test_get_items_raw_batches_at_50_and_preserves_requested_order(self):
+        alphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
+
+        def make_key(number):
+            chars = []
+            for _ in range(8):
+                number, remainder = divmod(number, len(alphabet))
+                chars.append(alphabet[remainder])
+            return "".join(reversed(chars))
+
+        keys = [make_key(number) for number in range(1, 52)]
+        by_key = {
+            key: {"key": key, "data": {"itemType": "book", "title": f"Book {index}"}}
+            for index, key in enumerate(keys)
+        }
+
+        def responder(request, timeout):
+            parsed = zl.urllib.parse.urlsplit(request.full_url)
+            self.assertEqual(parsed.path, "/api/users/0/items")
+            query = zl.urllib.parse.parse_qs(parsed.query)
+            batch = query["itemKey"][0].split(",")
+            self.assertLessEqual(len(batch), 50)
+            # Deliberately return reverse order to ensure the client restores request order.
+            return json_response([by_key[key] for key in reversed(batch)], request)
+
+        opener = FakeOpener(responder)
+        client = zl.ZoteroClient(opener=opener)
+        result = client.get_items_raw(keys)
+
+        self.assertEqual([item["key"] for item in result], keys)
+        self.assertEqual(len(opener.requests), 2)
+        requested_batches = [
+            zl.urllib.parse.parse_qs(zl.urllib.parse.urlsplit(req.full_url).query)["itemKey"][0].split(",")
+            for req in opener.requests
+        ]
+        self.assertEqual([len(batch) for batch in requested_batches], [50, 1])
+
+    def test_get_items_raw_deduplicates_requests_but_preserves_duplicate_order(self):
+        keys = ["ABCD2345", "BCDE3456", "ABCD2345"]
+
+        def responder(request, timeout):
+            query = zl.urllib.parse.parse_qs(zl.urllib.parse.urlsplit(request.full_url).query)
+            requested = query["itemKey"][0].split(",")
+            self.assertEqual(requested, ["ABCD2345", "BCDE3456"])
+            records = [
+                {"key": key, "data": {"itemType": "book", "title": key}}
+                for key in reversed(requested)
+            ]
+            return json_response(records, request)
+
+        opener = FakeOpener(responder)
+        result = zl.ZoteroClient(opener=opener).get_items_raw(keys)
+        self.assertEqual([item["key"] for item in result], keys)
+        self.assertEqual(len(opener.requests), 1)
+
+    def test_get_items_raw_reports_all_missing_keys(self):
+        def responder(request, timeout):
+            query = zl.urllib.parse.parse_qs(zl.urllib.parse.urlsplit(request.full_url).query)
+            requested = query["itemKey"][0].split(",")
+            present = {"ABCD2345", "CDEF4567"}
+            records = [
+                {"key": key, "data": {"itemType": "book", "title": key}}
+                for key in requested if key in present
+            ]
+            return json_response(records, request)
+
+        client = zl.ZoteroClient(opener=FakeOpener(responder))
+        with self.assertRaises(zl.NoMatchError) as raised:
+            client.get_items_raw(["ABCD2345", "BCDE3456", "CDEF4567"])
+        self.assertEqual(raised.exception.details["missing_item_keys"], ["BCDE3456"])
+        self.assertIn("BCDE3456", str(raised.exception))
+
+    def test_get_items_raw_validates_all_keys_before_network_access(self):
+        opener = FakeOpener(lambda request, timeout: (_ for _ in ()).throw(AssertionError("network must not be called")))
+        client = zl.ZoteroClient(opener=opener)
+        with self.assertRaises(zl.InputError):
+            client.get_items_raw(["ABCD2345", "Smith2020"])
+        self.assertEqual(opener.requests, [])
+
+    def test_collection_export_selection_uses_top_level_items_route(self):
+        item = {"key": "ABCD2345", "data": {"itemType": "book", "title": "Collection Book", "creators": []}}
+
+        def responder(request, timeout):
+            parsed = zl.urllib.parse.urlsplit(request.full_url)
+            self.assertTrue(parsed.path.endswith("/users/0/collections/BCDE3456/items/top"))
+            return json_response([item], request, headers={"Total-Results": "1"})
+
+        client = NoBBTClient(opener=FakeOpener(responder))
+        result = zl.get_export_selection(client, collection_key="BCDE3456")
+        self.assertEqual([row["key"] for row in result], ["ABCD2345"])
+        self.assertEqual(len(client.opener.requests), 1)
+
+    def test_export_selection_uses_batched_item_key_request(self):
+        records = {
+            "ABCD2345": {"key": "ABCD2345", "data": {"itemType": "book", "title": "First"}},
+            "BCDE3456": {"key": "BCDE3456", "data": {"itemType": "journalArticle", "title": "Second"}},
+        }
+
+        def responder(request, timeout):
+            query = zl.urllib.parse.parse_qs(zl.urllib.parse.urlsplit(request.full_url).query)
+            self.assertEqual(query["itemKey"][0], "ABCD2345,BCDE3456")
+            return json_response([records["BCDE3456"], records["ABCD2345"]], request)
+
+        opener = FakeOpener(responder)
+        client = zl.ZoteroClient(opener=opener)
+        selected = zl.get_export_selection(client, item_keys=["ABCD2345", "BCDE3456"])
+        self.assertEqual([item["key"] for item in selected], ["ABCD2345", "BCDE3456"])
+        self.assertEqual(len(opener.requests), 1)
 
     def test_malformed_json_is_reported(self):
         def responder(request, timeout):
@@ -459,8 +735,8 @@ class ZoteroLocalTests(unittest.TestCase):
             raise urllib.error.URLError(ConnectionRefusedError("refused"))
         client = zl.ZoteroClient(opener=FakeOpener(responder))
         output = io.StringIO()
-        with mock.patch.object(zl, "ZoteroClient", return_value=client), \
-             mock.patch.object(zl, "_detect_zotero_installation", return_value={"status": "not_detected", "paths": [], "process_detected": False}), \
+        with mock.patch.object(cli_module, "ZoteroClient", return_value=client), \
+             mock.patch.object(api_module, "_detect_zotero_installation", return_value={"status": "not_detected", "paths": [], "process_detected": False}), \
              mock.patch("sys.stdout", output):
             code = zl.main(["diagnose", "--json"])
         parsed = json.loads(output.getvalue())
@@ -503,15 +779,18 @@ class ZoteroLocalTests(unittest.TestCase):
             zl._select_exact_item(AmbiguousClient(opener=FakeOpener(lambda r, t: None)), author="Smith")
 
     def test_skill_structure_matches_codex_user_skill_convention(self):
+        # Validate the packaged skill relative to this test file, so the suite
+        # also works from a ZIP extracted to a different user's install path.
         root = Path(__file__).resolve().parents[1]
-        expected = Path.home() / ".agents" / "skills" / "zotero-local-api"
-        self.assertEqual(root, expected)
+        self.assertEqual(root.name, "zotero-local-api")
         skill_text = (root / "SKILL.md").read_text(encoding="utf-8")
         self.assertTrue(skill_text.startswith("---\n"))
         frontmatter = skill_text.split("---\n", 2)[1]
         self.assertIn("name: zotero-local-api", frontmatter)
         self.assertRegex(frontmatter, r"(?m)^description: .+")
         self.assertTrue((root / "scripts" / "zotero_local.py").is_file())
+        for module_name in ("common", "api", "bibliography", "manuscript", "cli"):
+            self.assertTrue((root / "scripts" / "zotero_skill" / f"{module_name}.py").is_file())
         self.assertTrue((root / "references" / "api-routes.md").is_file())
         self.assertTrue((root / "references" / "usage.md").is_file())
         self.assertTrue((root / "references" / "troubleshooting.md").is_file())

@@ -21,6 +21,8 @@ python3 "$SKILL_ROOT/scripts/zotero_local.py" get-item ABCD2345 --json
 python3 "$SKILL_ROOT/scripts/zotero_local.py" children ABCD2345
 ```
 
+Full-library operations such as `list-items --all`, duplicate checks, and whole-library exports use Zotero's unpaginated local response by default, usually reducing the scan to one API request. The helper falls back to pagination if response headers show that results are incomplete. Ordinary `list-items --limit N` remains bounded. Internal callers can explicitly pass `page_size` or `max_items` when they need bounded reads.
+
 ## Search
 
 ```sh
@@ -48,11 +50,12 @@ Full text is retrieved only for the specified item and its child attachments. If
 
 ```sh
 python3 "$SKILL_ROOT/scripts/zotero_local.py" export --format bibtex --item-key ABCD2345
+python3 "$SKILL_ROOT/scripts/zotero_local.py" export --format bibtex --item-key ABCD2345 --item-key BCDE3456
 python3 "$SKILL_ROOT/scripts/zotero_local.py" export --format ris --collection-key ABCD2345 --output selected.ris
 python3 "$SKILL_ROOT/scripts/zotero_local.py" export --format bibtex --all --output library.bib
 ```
 
-If `--output` already exists, the helper refuses to overwrite it unless `--overwrite` is supplied. Better BibTeX exports use persistent keys when the extension returns them. Standard Zotero BibTeX export keys are generated during export and may change.
+Selected `--item-key` values are retrieved in batches of up to 50 keys per Local API request, with output restored to the requested key order. Invalid keys are rejected before network access, and any missing keys are reported explicitly. If `--output` already exists, the helper refuses to overwrite it unless `--overwrite` is supplied. Better BibTeX exports use persistent keys when the extension returns them. Standard Zotero BibTeX export keys are generated during export and may change.
 
 ## Synchronize `references.bib`
 
