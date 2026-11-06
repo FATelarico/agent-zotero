@@ -15,12 +15,12 @@ The helper pins all Zotero API calls to `http://localhost:23119/api/` and `users
 | Purpose | Route | Notes |
 | --- | --- | --- |
 | Detect API/version | `GET /api/` | Read `Zotero-API-Version`, `Zotero-Schema-Version`, and (Zotero 10+) `Zotero-Server-ID` headers. The body need not be JSON. |
-| Items | `GET /api/users/0/items` | Supports `q`, `qmode`, `itemType`, `tag`, `itemKey`, `limit`, and `start`. |
-| Top-level items | `GET /api/users/0/items/top` | Used for library scans and duplicate checks to avoid recursively listing child attachments/notes. |
+| All item records | `GET /api/users/0/items` | Includes child attachments and notes; supports `q`, `qmode`, `itemType`, `tag`, `itemKey`, `limit`, and `start`. `itemKey` accepts up to 50 comma-separated item keys per request. Used when an explicit `qmode=everything` search needs indexed attachment-text matches. |
+| Top-level items | `GET /api/users/0/items/top` | Used for bibliographic metadata searches, year filters, identifier fallbacks, library scans, and duplicate checks to avoid scanning child attachment/note records. The collection equivalent is `/collections/{collectionKey}/items/top`. |
 | One item | `GET /api/users/0/items/{itemKey}` | Zotero item key is not a BibTeX citation key. |
 | Child records | `GET /api/users/0/items/{itemKey}/children` | Includes child attachment and note metadata. |
 | Collections | `GET /api/users/0/collections`, `GET /api/users/0/collections/{collectionKey}` | Collection records include `parentCollection`; helper builds paths. |
-| Items in collection | `GET /api/users/0/collections/{collectionKey}/items` | Used to select export/sync scope. |
+| Items in collection | `GET /api/users/0/collections/{collectionKey}/items` | Includes child records; reserved for workflows that explicitly need attachments/notes. Bibliography export uses the `/items/top` variant to avoid retrieving children unnecessarily. |
 | Tags | `GET /api/users/0/tags` | Tag metadata may include `meta.numItems`. |
 | Indexed full text | `GET /api/users/0/items/{attachmentKey}/fulltext` | `attachmentKey` must identify an attachment with indexed text. A 404 means no text was found or the attachment is missing. The helper never fetches the attachment binary. |
 | Search within a saved search | `/api/users/0/searches/{searchKey}/items` | Documented local-only route; not currently exposed as a dedicated CLI command. |
@@ -30,9 +30,10 @@ The helper pins all Zotero API calls to `http://localhost:23119/api/` and `users
 - `q` defaults to Zotero's `titleCreatorYear` quicksearch. `qmode=everything` broadens local quicksearch and includes indexed full text where Zotero supports it. The local implementation can return different results from the Web API.
 - `itemType` and `tag` accept Zotero's documented boolean search syntax. Repeated `tag` parameters are ANDed by Zotero.
 - Year filtering is performed locally on returned item dates because there is no dedicated year query parameter in the item search API.
-- DOI search uses local quicksearch with `qmode=everything`, verifies exact DOI equality, and falls back to a metadata-only scan of top-level items if quicksearch did not find the DOI. Generic identifier search also verifies exact local DOI, ISBN, ISSN, URL, archive/accession/report identifier, and labeled Extra-field values, with a local metadata fallback. It does not invent or remotely resolve identifiers.
-- Local API results are not paginated by default, but `limit`, `start`, `Total-Results`, and `Link` headers are supported. The helper follows pagination links only when they remain on the same loopback host, port 23119, and `/api/` path. It does not follow redirects.
+- Metadata-only searches use `/items/top` (or `/collections/{collectionKey}/items/top`) so child attachment/note records are not scanned. Explicit free-text searches with `qmode=everything` use `/items` to retain indexed attachment-text results. DOI and generic identifier searches first query local quicksearch, then verify exact local metadata equality; only when no exact candidate is found do they scan top-level metadata as a fallback. Generic identifiers include DOI, ISBN, ISSN, URL, archive/accession/report identifiers, and explicitly labeled Extra-field values. The helper does not invent or remotely resolve identifiers.
+- Local API results are not paginated by default, but `limit`, `start`, `Total-Results`, and `Link` headers are supported. The helper's `fetch_all()` now omits `limit` and `start` by default, so a full-library read normally uses one request. If the response explicitly indicates that it is partial (`Link: rel="next"` or `Total-Results` greater than the returned count), it continues with safe local pagination. Passing `page_size` or `max_items` opts into bounded pagination. The helper follows pagination links only when they remain on the same loopback host, port 23119, and `/api/` path. It does not follow redirects.
 - `format=bibtex` and `format=ris` are item export formats; export requests are chunked to at most 50 item keys. Zotero's standard BibTeX exporter may generate keys at export time. Those keys are not equivalent to persistent Better BibTeX keys.
+- Selected-item retrieval uses the same documented `itemKey` parameter in batches of at most 50. Results are reordered to match the requested keys; invalid keys are rejected before any request, and missing keys are reported together rather than silently omitted. Duplicate requested keys are fetched once.
 
 ## Better BibTeX optional endpoints
 
