@@ -45,6 +45,10 @@ If the installed skill path differs, use the path reported by skill discovery. R
 
 Use `--json` for a stable envelope: successful operations return `ok`, `command`, `data`, and `warnings`; failures return `ok: false`, `command`, and an `error` object. Exit codes: `0` success; `2` invalid input or safety guard; `3` connection failure; `4` API/protocol error; `5` no exact match or required data; `6` conflict or partial write failure; `7` local file I/O error; `130` interrupted (inspect Zotero before retrying if a write was in progress). Human-readable output is intended for interactive use; `export` without `--output` writes the raw export to stdout.
 
+## Testing and synthetic fixtures
+
+Run `tests/run_local_tests.sh` for the mocked regression suite and fixture validation. These tests do not contact Zotero or modify the library. `tests/test_local_integration.py` is opt-in and read-only; run it only with `ZOTERO_LOCAL_INTEGRATION=1` after enabling the Local API in Zotero Desktop. Optional fixture imports are fictional and must be manually reviewed; see `tests/README.md` and `tests/fixtures/README.md`. The test runner never imports, updates, or deletes Zotero records.
+
 ## Installation and environment limits
 
 The skill follows the [current Codex skill conventions](https://developers.openai.com/codex/skills) and uses the user-level location `${HOME}/.agents/skills/zotero-local-api`. Zotero Local API access must be enabled in Zotero Settings > Advanced > “Allow other applications on this computer to communicate with Zotero”. Local API writes require Zotero 10+ and a user-granted local API key. Better BibTeX features require that extension to be installed and enabled. A missing endpoint or extension must be reported, not simulated.

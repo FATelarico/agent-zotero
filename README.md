@@ -1,45 +1,24 @@
-# Agent Zotero: An AI Agent Skill
+# zotero-local-api Codex skill
 
 <img width="2230" height="1254" alt="image" src="https://github.com/user-attachments/assets/155122ed-29c5-4527-aeff-e720b870d92f" />
 
-A reusable skill for AI agents (tested with Codex) that lets them interact with a user's Zotero library through the local API. Its main feature is helping agents turn URLs to non-standard sources, such as think-tank reports and technical documents, into bibliographic records. The metadata is completed using the conventions found in comparable entries in the user's library or in a specified collection.
-
-## Example agent workflows
-
-Ask your agent to:
-
-- Find relevant references in my Zotero library and show their metadata and DOIs.
-- Retrieve the indexed text available for a specific Zotero attachment.
-- Preview synchronising selected references into my manuscript's `references.bib`.
-- Replace a citation placeholder with a verified Zotero citation.
-- Preview importing a BibTeX file into a chosen Zotero collection and identify likely duplicates first.
-- Create a bibliographic item from a URL and use comparable entries in my library to guide its metadata.
-
-## Why this skill?
-
-Agent Zotero takes a different approach from other Zotero backends and integrations:
-
-- **Local API:** Agent Zotero uses Zotero's local API rather than the Zotero Web API used by [`pyzotero`](https://github.com/urschrei/pyzotero). Reads through the local API do not require Web API credentials, while write operations request authorisation through Zotero. This keeps the interaction local and avoids the need to manage API credentials.
-- **Different focus from `zotero-use`:** Agent Zotero and [`zotero-use`](https://github.com/drguptavivek/zotero-use) share some functionality: both allow AI agents to search, read and write to a Zotero library. However, `zotero-use` includes an MCP for semantic searches and focuses on inserting citations into MS Word `.docx` files. Agent Zotero instead delegates semantic search to the LLM and focuses on creating bibliographic items from URLs to non-standard sources, using comparable entries from the library or a selected collection to guide the metadata.
-
-## Requirements
-
-- Python [3.10+](https://docs.python.org/3/whatsnew/3.10.html) and the standard library.
-- Zotero Desktop [10+](https://www.zotero.org/blog/zotero-10/).
-- [Better BibTeX](https://github.com/retorquere/zotero-better-bibtex/releases) is optional and provides access to additional citation-key functionality.
-- An AI agent harness that supports skills. The skill has been tested with Codex; for Linux, see the [community Codex Desktop build](https://github.com/ilysenko/codex-desktop-linux).
+A reusable Codex skill for interacting with Zotero Desktop through Zotero's local API. It uses Python 3.10+ and the standard library; no Zotero Web API credentials or third-party Python packages are required.
 
 ## Package contents
 
-- `SKILL.md` — agent instructions and safety rules.
+- `SKILL.md` — Codex skill instructions and safety rules.
 - `scripts/zotero_local.py` — backward-compatible command-line entry point.
-- `scripts/zotero_skill/common.py` — shared errors, URL guards, validation and normalisation.
-- `scripts/zotero_skill/api.py` — local HTTP client, diagnostics, discovery and search.
-- `scripts/zotero_skill/bibliography.py` — BibTeX/RIS parsing, export, import planning and synchronisation.
+- `scripts/zotero_skill/common.py` — shared errors, URL guards, validation, and normalization.
+- `scripts/zotero_skill/api.py` — local HTTP client, diagnostics, discovery, and search.
+- `scripts/zotero_skill/bibliography.py` — BibTeX/RIS parsing, export, import planning, and synchronization.
 - `scripts/zotero_skill/manuscript.py` — safe file operations and citation-source verification.
-- `scripts/zotero_skill/cli.py` — argument parsing, command orchestration and output formatting.
-- `references/` — API route notes, examples and troubleshooting.
-- `tests/test_zotero_local.py` — mocked unit tests; they do not modify a Zotero library.
+- `scripts/zotero_skill/cli.py` — argument parsing, command orchestration, and output formatting.
+- `references/` — API route notes, examples, and troubleshooting.
+- `tests/test_zotero_local.py` — mocked API regression tests; they do not modify a Zotero library.
+- `tests/test_fixtures.py` — validates the importable synthetic BibTeX/RIS and manuscript fixtures.
+- `tests/test_local_integration.py` — opt-in read-only tests against a running local Zotero Desktop.
+- `tests/fixtures/` — clearly labeled dummy records and disposable Markdown/LaTeX manuscripts.
+- `tests/run_local_tests.sh` — one-command test runner.
 
 ## Install for the current user
 
@@ -51,7 +30,7 @@ cp -R zotero-local-api "$HOME/.agents/skills/zotero-local-api"
 python3 "$HOME/.agents/skills/zotero-local-api/scripts/zotero_local.py" diagnose --json
 ```
 
-If a directory with this name already exists, back it up or inspect it before copying over it. Codex normally discovers the skill from `$HOME/.agents/skills/zotero-local-api/SKILL.md`; restart or refresh the session if the skill does not appear.
+If a directory with this name already exists, back it up or inspect it before copying over it. The skill is normally discovered by Codex from `$HOME/.agents/skills/zotero-local-api/SKILL.md`; restart or refresh the Codex session if the skill does not appear.
 
 ## Verify the package
 
@@ -62,24 +41,27 @@ python3 "$HOME/.agents/skills/zotero-local-api/scripts/zotero_local.py" --help
 
 ## Enable Zotero Local API
 
-In Zotero Desktop, open **Settings → Advanced** and enable **Allow other applications on this computer to communicate with Zotero**. Run `diagnose --json` again. The helper restricts HTTP requests to the local Zotero service on the loopback interface and its standard port (`23119`); it does not use Zotero Web API credentials.
+In Zotero Desktop, open **Settings → Advanced** and enable **Allow other applications on this computer to communicate with Zotero**. Run `diagnose --json` again. The helper restricts HTTP requests to the loopback Zotero service on port `23119`; it does not use Zotero Web API credentials.
 
-Some functionality depends on your version of Zotero Desktop or on installed extensions. Local API writes require supported Zotero authorisation. Access to Better BibTeX citation keys requires Better BibTeX to be installed and running.
-
-For more details, see `references/troubleshooting.md` and `references/api-routes.md`.
+Some optional functionality depends on your Zotero version or extensions. Local API writes require supported Zotero authorization; Better BibTeX-specific citation-key access requires Better BibTeX to be installed and running. Read `references/troubleshooting.md` and `references/api-routes.md` for details.
 
 ## Safety defaults
 
-The following operations are read-only:
+Library discovery, search, metadata retrieval, indexed full-text retrieval, and export are read-only. Imports are dry-run by default and require explicit `--confirm`; manuscript bibliography synchronization and citation insertion preview by default and require `--write` to change files. Review the exact targets and changes before authorizing any write.
 
-- Searching the library.
-- Retrieving bibliographic metadata.
-- Retrieving indexed full text.
-- Exporting to supported formats.
 
-Operations that can change the library or files have additional safeguards:
+## Local testing
 
-- Imports run as dry-runs by default and require explicit confirmation with `--confirm`.
-- Manuscript bibliography synchronisation and citation insertion are previewed by default. The `--write` flag is required to modify files.
+Run the mocked regression tests and fixture checks without starting Zotero:
 
-Review the proposed targets and changes before authorising any write.
+```sh
+"$HOME/.agents/skills/zotero-local-api/tests/run_local_tests.sh"
+```
+
+For read-only checks against a running Zotero Desktop, enable the Local API in Zotero Settings > Advanced, then run:
+
+```sh
+ZOTERO_LOCAL_INTEGRATION=1 "$HOME/.agents/skills/zotero-local-api/tests/run_local_tests.sh"
+```
+
+Optional fixture-specific checks and safe instructions for importing synthetic records into a dedicated test collection are documented in `tests/README.md` and `tests/fixtures/README.md`. The test runner never imports or deletes Zotero records.

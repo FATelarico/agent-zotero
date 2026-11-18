@@ -1,0 +1,24 @@
+TY  - JOUR
+TI  - Zotero Local API Test Fixture: RIS Article
+AU  - Fixture, Taylor
+PY  - 2021
+JO  - Synthetic Records Review
+VL  - 3
+IS  - 2
+SP  - 20
+EP  - 29
+AB  - Synthetic RIS fixture for testing import parsing, search, metadata retrieval, and RIS export. This is not a real scholarly article.
+KW  - zotero-local-api-test
+KW  - synthetic-fixture
+ER  -
+
+TY  - BOOK
+TI  - Zotero Local API Test Fixture: RIS Book
+AU  - Sample, Quinn
+PY  - 2020
+PB  - Synthetic Test Press
+CY  - Test City
+ET  - 1
+KW  - zotero-local-api-test
+KW  - synthetic-fixture
+ER  -
