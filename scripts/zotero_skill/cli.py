@@ -5,6 +5,7 @@ from .common import *
 from .api import *
 from .bibliography import *
 from .manuscript import *
+from .dedup import *
 
 def _parse_output_json(data: Any, *, command: str, warnings: Sequence[str] | None = None) -> dict[str, Any]:
     return {"ok": True, "command": command, "data": data, "warnings": list(warnings or [])}
@@ -43,6 +44,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("children", help="List child notes and attachments for an item.")
     p.add_argument("item_key")
+    _add_json_flag(p)
+
+    p = sub.add_parser("check-urls", help="Screen URLs for existing Zotero records and duplicates within an input batch; read-only.")
+    url_source = p.add_mutually_exclusive_group(required=True)
+    url_source.add_argument("--url", action="append", help="URL to screen; may be repeated.")
+    url_source.add_argument("--urls-file", help="UTF-8 text file with one URL per line; blank lines and # comments are ignored.")
     _add_json_flag(p)
 
     p = sub.add_parser("search", help="Search by title/author, DOI, tag, collection, type, or year.")
@@ -132,6 +139,19 @@ def _print_human(command: str, data: Any, warnings: Sequence[str] = ()) -> None:
             if attachment.get("content"):
                 print(attachment["content"])
         return
+    if command == "check-urls" and isinstance(data, dict):
+        print(f"Screened {data.get('input_count', 0)} URL(s); {data.get('unique_valid_url_count', 0)} unique valid URL(s).")
+        print(f"Quicksearch calls: {data.get('quicksearch_calls', 0)}; full-library fallback scan: {'yes' if data.get('full_library_scan_used') else 'no'}.")
+        for record in data.get("records", []):
+            status = record.get("status", "unknown")
+            print(f"[{status}] #{record.get('index')}: {record.get('input_url')}")
+            if record.get("reason"):
+                print(f"  Reason: {record['reason']}")
+            if record.get("duplicate_of_index"):
+                print(f"  Duplicate of input #{record['duplicate_of_index']} (library result: {record.get('duplicate_of_status') or 'pending'}).")
+            for match in record.get("matches", []):
+                print(f"  Zotero: {match.get('title') or '[untitled]'} [{match.get('item_key') or 'no-key'}] via {match.get('match_type')}")
+        return
     if command == "list-items" or command == "search" or command in {"duplicates", "incomplete", "children"}:
         records = data.get("items", data.get("duplicates", data.get("records", []))) if isinstance(data, dict) else data
         if command == "children" and isinstance(data, dict):
@@ -178,6 +198,9 @@ def run_command(args: argparse.Namespace, client: ZoteroClient) -> tuple[Any, li
             if needs_all:
                 total = len(records)
         return {"items": client.enrich_normalized(records), "total_results": total, "returned": len(records), "start": args.start, "complete_scan": needs_all}, warnings
+    if command == "check-urls":
+        urls = list(args.url or []) if args.url else read_urls_file(args.urls_file)
+        return screen_urls(client, urls), warnings
     if command == "list-collections":
         return {"collections": collection_paths(client.fetch_all(f"{LIBRARY_PREFIX}/collections"))}, warnings
     if command == "list-tags":

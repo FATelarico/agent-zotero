@@ -65,3 +65,13 @@ ZOTERO_LOCAL_INTEGRATION=1 "$HOME/.agents/skills/zotero-local-api/tests/run_loca
 ```
 
 Optional fixture-specific checks and safe instructions for importing synthetic records into a dedicated test collection are documented in `tests/README.md` and `tests/fixtures/README.md`. The test runner never imports or deletes Zotero records.
+
+## Early URL duplicate screening
+
+Before researching or importing a list of sources, screen the URLs against your local library:
+
+```sh
+python3 scripts/zotero_local.py check-urls --urls-file urls.txt --json
+```
+
+This read-only command normalizes URLs, extracts explicit DOI/ISBN identifiers, deduplicates the input batch, checks targeted local quicksearches, and uses at most one full top-level fallback scan for unresolved URLs. It does not fetch the supplied pages or perform title-based matching; those are subsequent ingestion stages.

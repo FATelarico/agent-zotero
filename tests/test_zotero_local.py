@@ -778,6 +778,180 @@ class ZoteroLocalTests(unittest.TestCase):
         with self.assertRaises(zl.WriteConflictError):
             zl._select_exact_item(AmbiguousClient(opener=FakeOpener(lambda r, t: None)), author="Smith")
 
+    def test_url_normalization_removes_tracking_and_fragment_but_preserves_resource_query(self):
+        normalized = zl.normalize_url_for_matching(
+            "HTTPS://Example.COM:443/paper?id=42&utm_source=newsletter&fbclid=abc#page=4"
+        )
+        self.assertEqual(normalized, "https://example.com/paper?id=42")
+        self.assertEqual(
+            zl.normalize_url_for_matching("https://example.com/paper?id=42"),
+            normalized,
+        )
+        self.assertNotEqual(
+            zl.normalize_url_for_matching("https://example.com/paper?id=43"), normalized
+        )
+
+    def test_url_normalization_rejects_non_http_and_embedded_credentials(self):
+        for value in ("file:///etc/passwd", "javascript:alert(1)", "https://user:pass@example.com/paper"):
+            with self.subTest(value=value), self.assertRaises(zl.InputError):
+                zl.normalize_url_for_matching(value)
+
+    def test_url_identifier_extraction_finds_doi_and_checksum_valid_isbn(self):
+        doi_url = "https://doi.org/10.1234/Example.7"
+        isbn_url = "https://books.example/item?isbn=978-1-4028-9462-6"
+        self.assertEqual(zl.extract_url_identifiers(doi_url), {"doi": "10.1234/Example.7", "isbn": None})
+        self.assertEqual(zl.extract_url_identifiers(isbn_url), {"doi": None, "isbn": "9781402894626"})
+        self.assertIsNone(zl.normalize_isbn("9781402894627"))
+
+    def test_check_urls_deduplicates_normalized_urls_before_network_access(self):
+        item = {"key": "ABCD2345", "data": {"itemType": "webpage", "title": "Existing page",
+                "url": "https://example.com/paper?id=42", "creators": []}}
+        def responder(request, timeout):
+            parsed = zl.urllib.parse.urlsplit(request.full_url)
+            query = zl.urllib.parse.parse_qs(parsed.query)
+            self.assertEqual(parsed.hostname, "localhost")
+            self.assertEqual(parsed.path, "/api/users/0/items/top")
+            self.assertEqual(query.get("q"), ["https://example.com/paper?id=42"])
+            return json_response([item], request, headers={"Total-Results": "1"})
+        opener = FakeOpener(responder)
+        result = zl.screen_urls(NoBBTClient(opener=opener), [
+            "https://example.com/paper?id=42&utm_campaign=x#intro",
+            "https://EXAMPLE.com:443/paper?id=42",
+        ])
+        self.assertEqual(len(opener.requests), 1)
+        self.assertEqual(result["status_counts"], {"possible_match": 1, "duplicate_in_batch": 1})
+        self.assertEqual(result["records"][1]["duplicate_of_index"], 1)
+        self.assertEqual(result["records"][1]["duplicate_of_status"], "possible_match")
+
+    def test_check_urls_exact_doi_match_short_circuits_without_library_scan(self):
+        item = {"key": "ABCD2345", "data": {"itemType": "journalArticle", "title": "Known paper",
+                "DOI": "10.1234/example.1", "url": "https://publisher.example/paper", "creators": []}}
+        def responder(request, timeout):
+            parsed = zl.urllib.parse.urlsplit(request.full_url)
+            query = zl.urllib.parse.parse_qs(parsed.query)
+            self.assertEqual(query.get("q"), ["10.1234/example.1"])
+            self.assertEqual(query.get("qmode"), ["everything"])
+            return json_response([item], request, headers={"Total-Results": "1"})
+        opener = FakeOpener(responder)
+        result = zl.screen_urls(NoBBTClient(opener=opener), ["https://doi.org/10.1234/example.1"])
+        self.assertEqual(result["records"][0]["status"], "existing_exact")
+        self.assertEqual(result["records"][0]["reason"], "exact_doi")
+        self.assertEqual(len(opener.requests), 1)
+        self.assertFalse(result["full_library_scan_used"])
+
+    def test_check_urls_isbn_match_is_exact_identifier_match(self):
+        item = {"key": "ABCD2345", "data": {"itemType": "book", "title": "Known book",
+                "ISBN": "978-1-4028-9462-6", "creators": []}}
+        def responder(request, timeout):
+            query = zl.urllib.parse.parse_qs(zl.urllib.parse.urlsplit(request.full_url).query)
+            self.assertEqual(query.get("q"), ["9781402894626"])
+            return json_response([item], request, headers={"Total-Results": "1"})
+        result = zl.screen_urls(NoBBTClient(opener=FakeOpener(responder)), [
+            "https://books.example/item?isbn=978-1-4028-9462-6"
+        ])
+        self.assertEqual(result["records"][0]["status"], "existing_exact")
+        self.assertEqual(result["records"][0]["matches"][0]["match_type"], "isbn")
+
+    def test_check_urls_checks_isbn_when_doi_is_present_but_not_found(self):
+        item = {"key": "ABCD2345", "data": {"itemType": "book", "title": "Book with both identifiers",
+                "DOI": "10.9999/another", "ISBN": "978-1-4028-9462-6", "creators": []}}
+        def responder(request, timeout):
+            query = zl.urllib.parse.parse_qs(zl.urllib.parse.urlsplit(request.full_url).query)
+            requested = query.get("q", [None])[0]
+            if requested == "10.1234/input":
+                return json_response([], request, headers={"Total-Results": "0"})
+            if requested == "9781402894626":
+                return json_response([item], request, headers={"Total-Results": "1"})
+            self.fail(f"Unexpected quicksearch query: {requested}")
+        opener = FakeOpener(responder)
+        result = zl.screen_urls(NoBBTClient(opener=opener), [
+            "https://doi.org/10.1234/input?isbn=9781402894626"
+        ])
+        self.assertEqual(result["records"][0]["status"], "possible_match")
+        self.assertEqual(result["records"][0]["reason"], "multiple_or_conflicting_identifier_matches")
+        self.assertEqual(len(opener.requests), 2)
+
+    def test_check_urls_url_only_match_requires_review(self):
+        item = {"key": "ABCD2345", "data": {"itemType": "webpage", "title": "Possibly changed page",
+                "url": "https://example.com/resource", "creators": []}}
+        def responder(request, timeout):
+            return json_response([item], request, headers={"Total-Results": "1"})
+        result = zl.screen_urls(NoBBTClient(opener=FakeOpener(responder)), ["https://example.com/resource"])
+        record = result["records"][0]
+        self.assertEqual(record["status"], "possible_match")
+        self.assertEqual(record["reason"], "exact_normalized_url")
+        self.assertEqual(record["next_action"], "review")
+
+    def test_check_urls_url_match_with_conflicting_doi_is_flagged(self):
+        item = {"key": "ABCD2345", "data": {"itemType": "webpage", "title": "Different resource",
+                "DOI": "10.1234/other", "url": "https://publisher.example/item?doi=10.1234/input", "creators": []}}
+        def responder(request, timeout):
+            return json_response([item], request, headers={"Total-Results": "1"})
+        result = zl.screen_urls(NoBBTClient(opener=FakeOpener(responder)), [
+            "https://publisher.example/item?doi=10.1234/input"
+        ])
+        self.assertEqual(result["records"][0]["status"], "possible_match")
+        self.assertEqual(result["records"][0]["reason"], "url_match_identifier_conflict")
+
+    def test_check_urls_uses_one_fallback_library_scan_for_all_unresolved_urls(self):
+        existing = {"key": "ABCD2345", "data": {"itemType": "webpage", "title": "Second page",
+                    "url": "https://example.com/second", "creators": []}}
+        def responder(request, timeout):
+            parsed = zl.urllib.parse.urlsplit(request.full_url)
+            query = zl.urllib.parse.parse_qs(parsed.query)
+            if "q" in query:
+                return json_response([], request, headers={"Total-Results": "0"})
+            return json_response([existing], request, headers={"Total-Results": "1"})
+        opener = FakeOpener(responder)
+        result = zl.screen_urls(NoBBTClient(opener=opener), [
+            "https://example.com/first", "https://example.com/second"
+        ])
+        self.assertEqual(len(opener.requests), 3)
+        self.assertTrue(result["full_library_scan_used"])
+        self.assertEqual(result["library_records_scanned"], 1)
+        self.assertEqual([row["status"] for row in result["records"]], ["no_match", "possible_match"])
+
+    def test_check_urls_deduplicates_different_urls_with_same_doi(self):
+        item = {"key": "ABCD2345", "data": {"itemType": "journalArticle", "title": "Known paper",
+                "DOI": "10.1234/example", "creators": []}}
+        def responder(request, timeout):
+            query = zl.urllib.parse.parse_qs(zl.urllib.parse.urlsplit(request.full_url).query)
+            self.assertEqual(query.get("q"), ["10.1234/example"])
+            return json_response([item], request, headers={"Total-Results": "1"})
+        opener = FakeOpener(responder)
+        result = zl.screen_urls(NoBBTClient(opener=opener), [
+            "https://doi.org/10.1234/example",
+            "https://publisher.example/article?doi=10.1234/example",
+        ])
+        self.assertEqual(len(opener.requests), 1)
+        self.assertEqual(result["records"][1]["status"], "duplicate_in_batch")
+        self.assertEqual(result["records"][1]["duplicate_of_index"], 1)
+
+    def test_check_urls_invalid_inputs_do_not_make_api_requests(self):
+        opener = FakeOpener(lambda request, timeout: self.fail("invalid URL must not make API calls"))
+        result = zl.screen_urls(NoBBTClient(opener=opener), ["file:///tmp/paper.pdf", "not-a-url"])
+        self.assertEqual(len(opener.requests), 0)
+        self.assertEqual(result["status_counts"], {"invalid_url": 2})
+
+    def test_read_urls_file_ignores_blank_lines_and_comments(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "urls.txt"
+            path.write_text("# comment\n\nhttps://example.com/a\n  https://example.com/b  \n", encoding="utf-8")
+            self.assertEqual(zl.read_urls_file(str(path)), ["https://example.com/a", "https://example.com/b"])
+
+    def test_check_urls_cli_json_route(self):
+        def responder(request, timeout):
+            return json_response([], request, headers={"Total-Results": "0"})
+        client = NoBBTClient(opener=FakeOpener(responder))
+        output = io.StringIO()
+        with mock.patch.object(cli_module, "ZoteroClient", return_value=client), mock.patch("sys.stdout", output):
+            code = zl.main(["check-urls", "--url", "https://example.com/new", "--json"])
+        parsed = json.loads(output.getvalue())
+        self.assertEqual(code, 0)
+        self.assertTrue(parsed["ok"])
+        self.assertEqual(parsed["command"], "check-urls")
+        self.assertEqual(parsed["data"]["records"][0]["status"], "no_match")
+
     def test_skill_structure_matches_codex_user_skill_convention(self):
         # Validate the packaged skill relative to this test file, so the suite
         # also works from a ZIP extracted to a different user's install path.
@@ -789,7 +963,7 @@ class ZoteroLocalTests(unittest.TestCase):
         self.assertIn("name: zotero-local-api", frontmatter)
         self.assertRegex(frontmatter, r"(?m)^description: .+")
         self.assertTrue((root / "scripts" / "zotero_local.py").is_file())
-        for module_name in ("common", "api", "bibliography", "manuscript", "cli"):
+        for module_name in ("common", "api", "bibliography", "manuscript", "dedup", "cli"):
             self.assertTrue((root / "scripts" / "zotero_skill" / f"{module_name}.py").is_file())
         self.assertTrue((root / "references" / "api-routes.md").is_file())
         self.assertTrue((root / "references" / "usage.md").is_file())

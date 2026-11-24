@@ -7,6 +7,7 @@ from zotero_skill.common import *
 from zotero_skill.api import *
 from zotero_skill.bibliography import *
 from zotero_skill.manuscript import *
+from zotero_skill.dedup import *
 from zotero_skill.cli import *
 
 if __name__ == "__main__":

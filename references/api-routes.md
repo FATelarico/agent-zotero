@@ -25,6 +25,10 @@ The helper pins all Zotero API calls to `http://localhost:23119/api/` and `users
 | Indexed full text | `GET /api/users/0/items/{attachmentKey}/fulltext` | `attachmentKey` must identify an attachment with indexed text. A 404 means no text was found or the attachment is missing. The helper never fetches the attachment binary. |
 | Search within a saved search | `/api/users/0/searches/{searchKey}/items` | Documented local-only route; not currently exposed as a dedicated CLI command. |
 
+## Early URL duplicate screening
+
+The `check-urls` command normalizes supplied HTTP(S) URLs locally and extracts DOI/ISBN identifiers only where their presence is explicit or checksum-valid. It first checks the input batch for repeated normalized URLs or identifiers, then queries `/users/0/items/top` with local quicksearch for identifiers and URLs. Exact DOI/ISBN matches are distinguished from URL-only candidates. URL-only matches remain `possible_match` for review because the same URL can serve changed content or have conflicting identifiers. If targeted searches find no match, the command makes one shared unpaginated `/users/0/items/top` fallback scan for all unresolved URLs. It does not fetch the supplied web pages, use external services, perform title-based matching, or modify Zotero records.
+
 ## Search and pagination
 
 - `q` defaults to Zotero's `titleCreatorYear` quicksearch. `qmode=everything` broadens local quicksearch and includes indexed full text where Zotero supports it. The local implementation can return different results from the Web API.

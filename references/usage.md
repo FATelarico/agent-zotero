@@ -23,6 +23,33 @@ python3 "$SKILL_ROOT/scripts/zotero_local.py" children ABCD2345
 
 Full-library operations such as `list-items --all`, duplicate checks, and whole-library exports use Zotero's unpaginated local response by default, usually reducing the scan to one API request. The helper falls back to pagination if response headers show that results are incomplete. Ordinary `list-items --limit N` remains bounded. Internal callers can explicitly pass `page_size` or `max_items` when they need bounded reads.
 
+## Early URL duplicate screening (read-only)
+
+Screen a list of URLs before asking Codex to inspect their source pages. This command does not fetch the supplied URLs; it checks local Zotero records only.
+
+```sh
+python3 "$SKILL_ROOT/scripts/zotero_local.py" check-urls \
+  --url "https://doi.org/10.1234/example" \
+  --url "https://publisher.example/article?utm_source=mail" \
+  --json
+```
+
+Or provide one URL per line in a UTF-8 text file. Blank lines and lines beginning with `#` are ignored:
+
+```sh
+python3 "$SKILL_ROOT/scripts/zotero_local.py" check-urls --urls-file urls.txt --json
+```
+
+Statuses:
+
+- `existing_exact`: one exact DOI or checksum-valid ISBN match was found; normally skip creating another record.
+- `possible_match`: the URL matches, identifiers conflict, or multiple records match; inspect the returned records before deciding.
+- `duplicate_in_batch`: this URL repeats an earlier URL or DOI/ISBN in the same input batch; `duplicate_of_index` identifies the first input.
+- `no_match`: targeted searches and the shared top-level fallback scan found no URL/identifier match. Title-based matching is not yet part of this command.
+- `invalid_url`: the input is not a valid HTTP(S) URL or contains embedded credentials.
+
+The command uses only Zotero's loopback Local API for library queries. It never fetches source pages or writes to Zotero. It performs targeted local quicksearches first, then at most one full top-level library scan for all unresolved URLs. `--json` returns counts, match reasons, candidate metadata, and the query/scan diagnostics.
+
 ## Search
 
 ```sh
