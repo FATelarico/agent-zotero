@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Zotero bibliographic style profile",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "scope",
+    "corpus",
+    "target_item_type",
+    "zotero_native_profile",
+    "better_bibtex_export_profile",
+    "supplied_bibtex_file_profile",
+    "warnings"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "scope": {
+      "type": "object"
+    },
+    "corpus": {
+      "type": "object",
+      "required": [
+        "records_returned",
+        "bibliographic_records_profiled",
+        "excluded_non_bibliographic_records"
+      ]
+    },
+    "target_item_type": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "comparable_item_types": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "relevant_comparators": {
+      "type": "object"
+    },
+    "zotero_native_profile": {
+      "type": "object"
+    },
+    "better_bibtex_export_profile": {
+      "type": "object"
+    },
+    "supplied_bibtex_file_profile": {
+      "type": "object"
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "interpretation_rules": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": false
+}

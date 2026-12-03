@@ -1,0 +1,10 @@
+{
+  "results": [
+    {
+      "input_url": "https://publisher.example/articles/reproducible-example",
+      "status": "no_match",
+      "matches": [],
+      "warnings": []
+    }
+  ]
+}

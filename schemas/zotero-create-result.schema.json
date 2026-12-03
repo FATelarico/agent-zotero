@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Zotero create-from-plan result",
+  "type": "object",
+  "required": [
+    "ok",
+    "operation",
+    "dry_run",
+    "writes_performed",
+    "destination",
+    "items"
+  ],
+  "properties": {
+    "ok": {
+      "type": "boolean"
+    },
+    "operation": {
+      "const": "zotero_create_from_plan"
+    },
+    "dry_run": {
+      "type": "boolean"
+    },
+    "writes_performed": {
+      "type": "boolean"
+    },
+    "destination": {
+      "type": "object"
+    },
+    "candidate_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "submitted_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "would_create_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "created_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "failed_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "outcome_uncertain": {
+      "type": "boolean"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "input_index": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "item_key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "duplicate_match": {
+            "type": "object"
+          },
+          "proposed_zotero_item": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "preflight_errors": {
+      "type": "array"
+    },
+    "message": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": true
+}

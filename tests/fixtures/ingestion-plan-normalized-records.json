@@ -1,0 +1,41 @@
+[
+  {
+    "schema_version": "1.0",
+    "input_url": "https://publisher.example/articles/reproducible-example",
+    "canonical_url": "https://publisher.example/articles/reproducible-example",
+    "status": "ready",
+    "item_type": "journalArticle",
+    "fields": {
+      "title": "A Reproducible Example of Metadata Normalization",
+      "date": "2024-02-03",
+      "year": 2024,
+      "doi": "10.5555/example.2024.001",
+      "url": "https://publisher.example/articles/reproducible-example",
+      "publication_title": "Journal of Reproducible Examples",
+      "volume": "3",
+      "issue": "2",
+      "pages": "10-20"
+    },
+    "creators": [
+      {"creator_type": "author", "first_name": "Ada", "last_name": "Lovelace"}
+    ],
+    "field_provenance": {
+      "title": {
+        "source_url": "https://publisher.example/articles/reproducible-example",
+        "source_type": "publisher",
+        "verification_status": "verified",
+        "evidence": "Synthetic example: title on a hypothetical publisher page."
+      },
+      "doi": {
+        "source_url": "https://publisher.example/articles/reproducible-example",
+        "source_type": "publisher",
+        "verification_status": "reported",
+        "evidence": "Synthetic example DOI; not a real publication identifier."
+      }
+    },
+    "zotero_match": {"status": "no_match", "matches": []},
+    "conflicts": [],
+    "warnings": [],
+    "validation": {"is_valid": true, "blocking_issues": [], "recommended_fields_missing": []}
+  }
+]
