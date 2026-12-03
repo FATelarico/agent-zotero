@@ -1,6 +1,14 @@
 # Agent Zotero
 
-<img height="720" alt="image" src="https://github.com/user-attachments/assets/155122ed-29c5-4527-aeff-e720b870d92f" />
+<div align="right">
+    <img src="https://img.shields.io/badge/Available%20on-AgentSkill.sh-red?logo=agentskills"/>
+    <img src="https://img.shields.io/github/actions/workflow/status/FATelarico/agent-zotero/tests.yml?branch=main&label=pytest"/>
+</div>
+</br>
+<div align="center">
+   <img height="360" alt="image" src="https://github.com/user-attachments/assets/155122ed-29c5-4527-aeff-e720b870d92f" />
+</div>
+
 
 A reusable Codex skill for interacting with Zotero Desktop through Zotero's local API. It uses Python 3.10+ and the standard library; no Zotero Web API credentials or third-party Python packages are required.
 
