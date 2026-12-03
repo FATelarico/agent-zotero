@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Reviewable Zotero bibliographic ingestion plan",
+  "type": "object",
+  "required": ["schema_version", "plan_type", "read_only", "writes_performed", "destination", "items_count", "action_counts", "items", "review_instructions"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "plan_type": {"const": "zotero_bibliographic_ingestion_review"},
+    "read_only": {"const": true},
+    "writes_performed": {"const": false},
+    "destination": {"type": "object"},
+    "style_profile_supplied": {"type": "boolean"},
+    "items_count": {"type": "integer", "minimum": 0},
+    "action_counts": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}},
+    "items": {"type": "array", "items": {"type": "object", "required": ["input_index", "input_url", "title", "metadata_status", "duplicate_status", "destination", "proposed_zotero_item", "proposed_bibtex", "citation_key", "warnings", "recommended_action", "rationale"]}},
+    "review_instructions": {"type": "array", "items": {"type": "string"}}
+  },
+  "additionalProperties": false
+}

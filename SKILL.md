@@ -53,3 +53,69 @@ Run `tests/run_local_tests.sh` for the mocked regression suite and fixture valid
 ## Installation and environment limits
 
 The skill follows the [current Codex skill conventions](https://developers.openai.com/codex/skills) and uses the user-level location `${HOME}/.agents/skills/zotero-local-api`. Zotero Local API access must be enabled in Zotero Settings > Advanced > “Allow other applications on this computer to communicate with Zotero”. Local API writes require Zotero 10+ and a user-granted local API key. Better BibTeX features require that extension to be installed and enabled. A missing endpoint or extension must be reported, not simulated.
+
+<!-- BEGIN CODEX METADATA EXTRACTION WORKFLOW -->
+## URL metadata extraction and title matching
+
+When the user provides URL(s), consult `references/metadata-extraction.md` and use `schemas/metadata-candidate.schema.json` for provenance-aware metadata candidates.
+
+1. Run the existing `check-urls` command first when available. Exact identifier matches should short-circuit source research; URL-only matches remain candidates unless corroborated.
+2. For unresolved URLs, use the browsing/page-inspection tools available in the current Codex runtime to extract minimum identifying metadata. Do not build or assume a Python scraper can call Codex browsing tools.
+3. Search the local Zotero library by exact title and corroborating metadata using the existing documented `search` CLI syntax. Do not invent flags. Check DOI/identifiers, authors, year and venue; similar titles alone are not definitive duplicates.
+4. Return field-level provenance and classify each URL as `existing_exact`, `possible_match`, `no_match`, `needs_review`, or `insufficient_evidence`.
+5. Do not profile collection style or prepare final Zotero/BibTeX output until duplicate screening and title matching are complete.
+6. This stage is read-only. Do not create, update, move, delete Zotero records, or edit manuscripts.
+
+For the full sequence, read `references/metadata-extraction.md`.
+<!-- END CODEX METADATA EXTRACTION WORKFLOW -->
+
+<!-- BEGIN ZOTERO COLLECTION STYLE PROFILE -->
+## Collection-aware bibliographic style profiling
+
+After URL duplicate screening, metadata extraction, resolution and normalization, run the read-only style profiler before formatting the proposed Zotero record or BibTeX entry.
+
+Use `references/style-profiling.md` for details. The command is:
+
+`python3 scripts/style_profile.py [--collection-key KEY] [--include-subcollections] [--target-item-type TYPE] [--bib-file references.bib]`
+
+Rules:
+1. If a collection key is supplied, use that collection as the reference corpus. Include descendants only when `--include-subcollections` is requested.
+2. If no collection is supplied, use the whole library.
+3. Use `--target-item-type` once the likely Zotero item type is known. Prefer same-type comparators; related types are secondary evidence.
+4. Keep the three style layers separate: Zotero-native field usage, Better BibTeX/Zotero BibTeX export, and the optional supplied `.bib` file.
+5. If Better BibTeX is unavailable, do not treat standard Zotero-generated citation keys as verified persistent keys.
+6. Treat field frequencies as descriptive rather than mandatory rules. Bibliographic accuracy and item-type requirements take precedence over matching style.
+7. The profiler is read-only, uses the local Zotero API, does not send library-derived information to external services, and never modifies a supplied bibliography.
+
+<!-- END ZOTERO COLLECTION STYLE PROFILE -->
+
+<!-- BEGIN ZOTERO REVIEWABLE INGESTION PLAN -->
+## Produce a reviewable ingestion plan
+
+After URL screening, Codex metadata extraction, title matching, metadata resolution/normalization, and collection style profiling, produce a reviewable plan before any write operation.
+
+1. Consult `references/ingestion-plan.md` and run `scripts/ingestion_plan.py` with normalized record JSON, optional duplicate-screening JSON, optional style-profile JSON, and the selected destination collection.
+2. If a collection is specified, use it as the destination. If none is specified, the plan targets the library root. The supplied style profile remains a separate, explicitly reported input; warn if its scope differs from the destination.
+3. Review `recommended_action`, `existing_matches`, `field_provenance`, `conflicts`, `validation`, `warnings`, `proposed_zotero_item`, `proposed_bibtex`, and `citation_key` for each item.
+4. Only `ready_to_create` records are eligible for a later authorized write stage. `needs_review` items may contain drafts for inspection but must not be written. `skip_existing` and `skip_duplicate_in_batch` must not be recreated.
+5. A `proposed_generated` citation key is not a verified Better BibTeX key. Do not claim stability or synchronization.
+6. Proposed Zotero field mappings are provisional and require item-type schema validation before use in a write stage.
+7. This stage is offline and read-only. It does not fetch URLs, query Zotero, write records, overwrite files, or edit manuscripts. Never treat the plan as authorization to commit changes.
+
+<!-- END ZOTERO REVIEWABLE INGESTION PLAN -->
+
+<!-- BEGIN ZOTERO JSON CREATE PATH -->
+## Create Zotero records from a reviewed ingestion plan
+
+The sole implemented output path at this stage is Zotero JSON creation through the existing local API client. Do not generate or synchronize BibTeX as part of this write command.
+
+1. Consult `references/zotero-json-output.md`.
+2. Run `python3 scripts/zotero_create_from_plan.py /path/to/ingestion-plan.json` first. This is a read-only preflight that validates the planned destination, Zotero item/creator schema, field provenance, and current-library duplicates.
+3. Review the complete JSON output and every proposed payload.
+4. Only after explicit user authorization, rerun with `--confirm` and the matching destination acknowledgement: `--collection-key KEY` or `--library-root`. The acknowledgement must exactly match the destination in the plan.
+5. Only `ready_to_create` plan items can be submitted. Items needing review, exact DOI duplicates, URL/title candidates, and within-batch duplicates are not written.
+6. The script uses `zotero_skill.api.ZoteroClient.create_items`; it does not create a second HTTP client. The existing local authorization and library-version guards remain mandatory.
+7. If any payload fails Zotero's live item/creator schema or provenance checks, no items are submitted. If the write result is partial or uncertain, inspect Zotero before retrying.
+8. This stage does not generate BibTeX, update existing records, delete records, browse URLs, or edit manuscripts.
+
+<!-- END ZOTERO JSON CREATE PATH -->

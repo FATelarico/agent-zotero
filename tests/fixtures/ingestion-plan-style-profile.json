@@ -1,0 +1,22 @@
+{
+  "schema_version": "1.0",
+  "scope": {"mode": "collection", "collection_key": "ABCD2345", "collection_path": "Synthetic examples"},
+  "target_item_type": "journalArticle",
+  "comparable_item_types": ["journalArticle", "preprint"],
+  "relevant_comparators": {
+    "journalArticle": {
+      "record_count": 2,
+      "field_frequency": {
+        "author": {"count": 2, "share": 1.0},
+        "doi": {"count": 2, "share": 1.0},
+        "journal": {"count": 2, "share": 1.0},
+        "title": {"count": 2, "share": 1.0},
+        "year": {"count": 2, "share": 1.0}
+      }
+    }
+  },
+  "zotero_native_profile": {"record_count": 2, "by_item_type": {}},
+  "better_bibtex_export_profile": {"status": "not_profiled", "profile": null},
+  "supplied_bibtex_file_profile": {"status": "not_supplied", "profile": null},
+  "warnings": []
+}

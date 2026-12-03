@@ -1,0 +1,311 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/zotero-local-api/metadata-candidate.schema.json",
+  "title": "Zotero URL metadata candidate",
+  "description": "Provenance-aware metadata extracted by Codex from a supplied source URL. No claim of verification is implied unless field provenance says verified.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "input_url",
+    "canonical_url",
+    "status",
+    "item_type",
+    "fields",
+    "field_provenance",
+    "warnings"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "input_url": {
+      "type": "string",
+      "format": "uri"
+    },
+    "canonical_url": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uri"
+    },
+    "status": {
+      "enum": [
+        "ready",
+        "needs_review",
+        "insufficient_evidence",
+        "inaccessible"
+      ]
+    },
+    "item_type": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Proposed Zotero item type; must be validated against Zotero's supported schema before creation."
+    },
+    "fields": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "authors": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "first_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "last_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "literal": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "creator_type": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "anyOf": [
+              {
+                "required": [
+                  "literal"
+                ]
+              },
+              {
+                "required": [
+                  "last_name"
+                ]
+              }
+            ]
+          }
+        },
+        "date": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "year": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "doi": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "isbn": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "issn": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "url": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uri"
+        },
+        "publication_title": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "publisher": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "institution": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "report_number": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "volume": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "issue": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pages": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "edition": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "abstract": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "language": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "field_provenance": {
+      "type": "object",
+      "description": "A provenance entry is required for each populated bibliographic field.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source_url",
+          "source_type",
+          "verification_status",
+          "evidence"
+        ],
+        "properties": {
+          "source_url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "source_type": {
+            "enum": [
+              "supplied_page",
+              "publisher",
+              "doi_registry",
+              "repository",
+              "official_institution",
+              "other"
+            ]
+          },
+          "verification_status": {
+            "enum": [
+              "verified",
+              "reported",
+              "inferred",
+              "conflicting",
+              "unverified"
+            ]
+          },
+          "evidence": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
+      }
+    },
+    "zotero_match": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "matches"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "existing_exact",
+            "possible_match",
+            "no_match",
+            "needs_review",
+            "not_checked"
+          ]
+        },
+        "matches": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "item_key",
+              "match_basis"
+            ],
+            "properties": {
+              "item_key": {
+                "type": "string"
+              },
+              "title": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "doi": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "year": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "match_basis": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}
