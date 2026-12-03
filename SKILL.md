@@ -1,5 +1,5 @@
 ---
-name: zotero-local-api
+name: agent-zotero
 description: Use Zotero Desktop's local API to search and inspect a reference library, retrieve indexed attachment text, export BibTeX/RIS, work with verified citation keys, synchronize references.bib, insert manuscript citations, or explicitly import bibliographic records. Use for Zotero, local references, URL lists to screen for existing records, Better BibTeX, citation keys, bibliographies, and Zotero-indexed full text.
 ---
 

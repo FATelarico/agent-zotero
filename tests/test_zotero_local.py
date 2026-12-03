@@ -956,11 +956,11 @@ class ZoteroLocalTests(unittest.TestCase):
         # Validate the packaged skill relative to this test file, so the suite
         # also works from a ZIP extracted to a different user's install path.
         root = Path(__file__).resolve().parents[1]
-        self.assertEqual(root.name, "zotero-local-api")
+        self.assertEqual(root.name, "agent-zotero")
         skill_text = (root / "SKILL.md").read_text(encoding="utf-8")
         self.assertTrue(skill_text.startswith("---\n"))
         frontmatter = skill_text.split("---\n", 2)[1]
-        self.assertIn("name: zotero-local-api", frontmatter)
+        self.assertIn("name: agent-zotero", frontmatter)
         self.assertRegex(frontmatter, r"(?m)^description: .+")
         self.assertTrue((root / "scripts" / "zotero_local.py").is_file())
         for module_name in ("common", "api", "bibliography", "manuscript", "dedup", "cli"):
