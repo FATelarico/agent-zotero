@@ -10,7 +10,7 @@
 </div>
 
 
-A reusable Codex skill for interacting with Zotero Desktop through Zotero's local API. It uses Python 3.10+ and the standard library; no Zotero Web API credentials or third-party Python packages are required.
+A reusable Codex skill for interacting with Zotero Desktop through Zotero's local API using Python 3.10+ and the standard library.
 
 ## Package contents
 
