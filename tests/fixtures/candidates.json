@@ -1,0 +1,144 @@
+{
+  "candidates": [
+    {
+      "schema_version": "1.0",
+      "input_url": "https://publisher.example/articles/example-paper",
+      "canonical_url": "https://publisher.example/articles/example-paper",
+      "status": "ready",
+      "item_type": "journalArticle",
+      "fields": {
+        "title": "A Reproducible Example of Metadata Normalization",
+        "authors": [
+          {
+            "first_name": "Ada",
+            "last_name": "Lovelace",
+            "creator_type": "author"
+          }
+        ],
+        "date": "2024-02-03",
+        "doi": "10.5555/example.2024.001",
+        "url": "https://publisher.example/articles/example-paper",
+        "publication_title": "Journal of Reproducible Examples"
+      },
+      "field_provenance": {
+        "title": {
+          "source_url": "https://publisher.example/articles/example-paper",
+          "source_type": "publisher",
+          "verification_status": "verified",
+          "evidence": "Title shown on the publisher landing page."
+        },
+        "authors": {
+          "source_url": "https://publisher.example/articles/example-paper",
+          "source_type": "publisher",
+          "verification_status": "verified",
+          "evidence": "Author byline shown on the publisher landing page."
+        },
+        "date": {
+          "source_url": "https://publisher.example/articles/example-paper",
+          "source_type": "publisher",
+          "verification_status": "verified",
+          "evidence": "Publication date shown on the publisher landing page."
+        },
+        "doi": {
+          "source_url": "https://publisher.example/articles/example-paper",
+          "source_type": "publisher",
+          "verification_status": "verified",
+          "evidence": "DOI displayed in the article metadata."
+        },
+        "url": {
+          "source_url": "https://publisher.example/articles/example-paper",
+          "source_type": "publisher",
+          "verification_status": "verified",
+          "evidence": "Canonical publication URL."
+        },
+        "publication_title": {
+          "source_url": "https://publisher.example/articles/example-paper",
+          "source_type": "publisher",
+          "verification_status": "verified",
+          "evidence": "Journal title shown in the article details."
+        },
+        "item_type": {
+          "source_url": "https://publisher.example/articles/example-paper",
+          "source_type": "publisher",
+          "verification_status": "verified",
+          "evidence": "The source identifies this as a journal article."
+        }
+      },
+      "zotero_match": {
+        "status": "no_match",
+        "matches": []
+      },
+      "warnings": []
+    },
+    {
+      "schema_version": "1.0",
+      "input_url": "https://publisher.example/articles/example-paper",
+      "canonical_url": "https://publisher.example/articles/example-paper",
+      "status": "ready",
+      "item_type": "journalArticle",
+      "fields": {
+        "title": "A Reproducible Example of Metadata Normalization",
+        "authors": [
+          {
+            "first_name": "Ada",
+            "last_name": "Lovelace",
+            "creator_type": "author"
+          }
+        ],
+        "date": "2024-02-03",
+        "doi": "10.5555/example.2024.001",
+        "url": "https://publisher.example/articles/example-paper",
+        "publication_title": "Journal of Reproducible Examples"
+      },
+      "field_provenance": {
+        "title": {
+          "source_url": "https://doi.org/10.5555/example.2024.001",
+          "source_type": "doi_registry",
+          "verification_status": "verified",
+          "evidence": "Title registered with the DOI metadata service."
+        },
+        "authors": {
+          "source_url": "https://doi.org/10.5555/example.2024.001",
+          "source_type": "doi_registry",
+          "verification_status": "verified",
+          "evidence": "Author list registered with the DOI metadata service."
+        },
+        "date": {
+          "source_url": "https://doi.org/10.5555/example.2024.001",
+          "source_type": "doi_registry",
+          "verification_status": "verified",
+          "evidence": "Publication date registered with the DOI metadata service."
+        },
+        "doi": {
+          "source_url": "https://doi.org/10.5555/example.2024.001",
+          "source_type": "doi_registry",
+          "verification_status": "verified",
+          "evidence": "DOI record identifies this identifier."
+        },
+        "url": {
+          "source_url": "https://doi.org/10.5555/example.2024.001",
+          "source_type": "doi_registry",
+          "verification_status": "verified",
+          "evidence": "Publisher URL registered as the landing page."
+        },
+        "publication_title": {
+          "source_url": "https://doi.org/10.5555/example.2024.001",
+          "source_type": "doi_registry",
+          "verification_status": "verified",
+          "evidence": "Container title in the DOI metadata record."
+        },
+        "item_type": {
+          "source_url": "https://doi.org/10.5555/example.2024.001",
+          "source_type": "doi_registry",
+          "verification_status": "verified",
+          "evidence": "The source identifies this as a journal article."
+        }
+      },
+      "zotero_match": {
+        "status": "no_match",
+        "matches": []
+      },
+      "warnings": []
+    }
+  ]
+}

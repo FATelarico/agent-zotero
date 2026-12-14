@@ -1,0 +1,187 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Canonical normalized bibliographic record",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "input_url",
+    "status",
+    "item_type",
+    "fields",
+    "creators",
+    "field_provenance",
+    "conflicts",
+    "warnings",
+    "validation"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "input_url": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "canonical_url": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "status": {
+      "enum": [
+        "ready",
+        "needs_review",
+        "insufficient_evidence",
+        "inaccessible"
+      ]
+    },
+    "item_type": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "fields": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "year": {
+          "type": "integer"
+        },
+        "doi": {
+          "type": "string"
+        },
+        "isbn": {
+          "type": "string"
+        },
+        "issn": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "publication_title": {
+          "type": "string"
+        },
+        "publisher": {
+          "type": "string"
+        },
+        "institution": {
+          "type": "string"
+        },
+        "report_number": {
+          "type": "string"
+        },
+        "volume": {
+          "type": "string"
+        },
+        "issue": {
+          "type": "string"
+        },
+        "pages": {
+          "type": "string"
+        },
+        "edition": {
+          "type": "string"
+        },
+        "abstract": {
+          "type": "string"
+        },
+        "language": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "creators": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "creator_type"
+        ],
+        "properties": {
+          "creator_type": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "first_name": {
+            "type": "string"
+          },
+          "last_name": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "anyOf": [
+          {
+            "required": [
+              "name"
+            ]
+          },
+          {
+            "required": [
+              "first_name"
+            ]
+          },
+          {
+            "required": [
+              "last_name"
+            ]
+          }
+        ]
+      }
+    },
+    "field_provenance": {
+      "type": "object"
+    },
+    "zotero_match": {
+      "type": "object"
+    },
+    "conflicts": {
+      "type": "array"
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "validation": {
+      "type": "object",
+      "required": [
+        "is_valid",
+        "blocking_issues",
+        "recommended_fields_missing"
+      ],
+      "properties": {
+        "is_valid": {
+          "type": "boolean"
+        },
+        "blocking_issues": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "recommended_fields_missing": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "additionalProperties": false
+}

@@ -5,17 +5,24 @@ ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 PYTHON=${PYTHON:-python3}
 cd "$ROOT"
 
-printf '%s\n' '== Mocked API regression tests =='
-"$PYTHON" -m unittest discover -s tests -p 'test_zotero_local.py' -v
-printf '%s\n' '== Synthetic fixture parser and manuscript tests =='
-"$PYTHON" -m unittest discover -s tests -p 'test_fixtures.py' -v
-printf '%s\n' '== CLI smoke test =='
+if [ "${ZOTERO_LOCAL_INTEGRATION:-0}" = "1" ] && [ "${ZOTERO_LOCAL_WRITE_INTEGRATION:-0}" = "1" ]; then
+  printf '%s\n' 'WARNING: opt-in live WRITE test enabled. Exactly one synthetic record may be created and left in the configured dedicated test collection.'
+else
+  printf '%s\n' 'Live Zotero write test skipped. Set both integration flags to 1 plus the documented collection safeguards to enable it.'
+fi
+
+printf '%s\n' '== Full offline, mocked API, fixture, orchestration, bibliography, and writer test suite =='
+"$PYTHON" -m unittest discover -s tests -v
+
+printf '%s\n' '== CLI smoke tests =='
 "$PYTHON" scripts/zotero_local.py --help >/dev/null
+"$PYTHON" scripts/ingest_urls.py --help >/dev/null
+"$PYTHON" scripts/ingestion_plan.py --help >/dev/null
+"$PYTHON" scripts/zotero_create_from_plan.py --help >/dev/null
 printf '%s\n' 'CLI help: PASS'
 
 if [ "${ZOTERO_LOCAL_INTEGRATION:-0}" = "1" ]; then
-  printf '%s\n' '== Opt-in live Zotero read-only integration tests =='
-  "$PYTHON" -m unittest discover -s tests -p 'test_local_integration.py' -v
+  printf '%s\n' 'Read-only live Zotero integration tests were enabled.'
 else
-  printf '%s\n' 'Live Zotero tests not run. Set ZOTERO_LOCAL_INTEGRATION=1 after enabling the Zotero Local API.'
+  printf '%s\n' 'Read-only live Zotero integration tests were skipped.'
 fi

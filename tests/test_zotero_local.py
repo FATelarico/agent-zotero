@@ -952,15 +952,19 @@ class ZoteroLocalTests(unittest.TestCase):
         self.assertEqual(parsed["command"], "check-urls")
         self.assertEqual(parsed["data"]["records"][0]["status"], "no_match")
 
-    def test_skill_structure_matches_codex_user_skill_convention(self):
+    def test_skill_metadata_and_structure_match_codex_user_skill_convention(self):
         # Validate the packaged skill relative to this test file, so the suite
         # also works from a ZIP extracted to a different user's install path.
         root = Path(__file__).resolve().parents[1]
-        self.assertEqual(root.name, "agent-zotero")
+        # The skill may be tested inside a versioned project directory (for
+        # example, ~/Projects/agent-zotero/1.1.1). Validate the declared
+        # skill name and required layout rather than imposing a filesystem
+        # basename on the checkout. Codex discovery location is configured
+        # separately when installing under ~/.agents/skills/agent-zotero.
         skill_text = (root / "SKILL.md").read_text(encoding="utf-8")
         self.assertTrue(skill_text.startswith("---\n"))
         frontmatter = skill_text.split("---\n", 2)[1]
-        self.assertIn("name: agent-zotero", frontmatter)
+        self.assertRegex(frontmatter, r"(?m)^name: agent-zotero$")
         self.assertRegex(frontmatter, r"(?m)^description: .+")
         self.assertTrue((root / "scripts" / "zotero_local.py").is_file())
         for module_name in ("common", "api", "bibliography", "manuscript", "dedup", "cli"):
@@ -968,7 +972,13 @@ class ZoteroLocalTests(unittest.TestCase):
         self.assertTrue((root / "references" / "api-routes.md").is_file())
         self.assertTrue((root / "references" / "usage.md").is_file())
         self.assertTrue((root / "references" / "troubleshooting.md").is_file())
-        self.assertTrue((root / "scripts" / "zotero_local.py").stat().st_mode & 0o111)
+        # The CLI is invoked as `python3 scripts/zotero_local.py`; its executable
+        # bit is not required. Some ZIP extractors (including Python's zipfile)
+        # do not restore Unix permission bits. The deployment installer sets
+        # executable permissions for users who want to invoke scripts directly.
+        cli_script = root / "scripts" / "zotero_local.py"
+        self.assertTrue(cli_script.read_text(encoding="utf-8").startswith("#!/usr/bin/env python3"))
+        self.assertTrue((root / "tests" / "run_local_tests.sh").is_file())
 
     def test_import_file_parser_preserves_source_key_as_provenance_not_item_key(self):
         with tempfile.TemporaryDirectory() as temp:

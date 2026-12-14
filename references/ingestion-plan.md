@@ -19,7 +19,7 @@ python3 scripts/ingestion_plan.py normalized.json \
   --output /tmp/ingestion-plan.json
 ```
 
-Omit `--collection-key` to use the library root. Use `--no-review-proposals` to avoid drafting Zotero/BibTeX proposals for items that require review. The output file must not already exist; the script refuses to overwrite it.
+Omit `--collection-key` to use the library root. Use `--no-review-proposals` to avoid drafting proposals for items that require review. Use `--zotero-only` to include proposed Zotero JSON only and omit BibTeX entry drafts and citation-key proposals. The URL-to-Zotero orchestrator uses `--zotero-only`. The output file must not already exist; the script refuses to overwrite it.
 
 ## Review actions
 
@@ -36,7 +36,7 @@ The script may show draft payloads for `needs_review` items to help the user ins
 
 ## Proposed BibTeX
 
-`proposed_bibtex` is a draft entry. It uses the supplied style profile's field frequencies/order when an applicable profile is available, then falls back to conservative defaults. If a verified existing citation key is explicitly provided with `citation_key_status: "verified_existing"`, that key is preserved. Otherwise, a deterministic proposed key is generated and labelled `proposed_generated`; it is **not** claimed to be a verified Better BibTeX key. A future write stage should obtain a real Better BibTeX key after creation or import and reconcile the `.bib` file accordingly.
+`proposed_bibtex` is a draft entry when BibTeX preview is enabled. In `--zotero-only` mode it is `null` and no citation key is proposed. It uses the supplied style profile's field frequencies/order when an applicable profile is available, then falls back to conservative defaults. If a verified existing citation key is explicitly provided with `citation_key_status: "verified_existing"`, that key is preserved. Otherwise, a deterministic proposed key is generated and labelled `proposed_generated`; it is **not** claimed to be a verified Better BibTeX key. A future write stage should obtain a real Better BibTeX key after creation or import and reconcile the `.bib` file accordingly.
 
 ## Safety and limitations
 

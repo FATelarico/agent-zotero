@@ -172,6 +172,13 @@ class IngestionPlanTests(unittest.TestCase):
         self.assertEqual(item["citation_key"]["status"], "proposed_generated")
         self.assertNotEqual(item["citation_key"]["value"], "smith2024paper")
 
+    def test_zotero_only_mode_omits_bibtex_and_citation_key_proposals(self):
+        item = plan_module.build_plan([record()], zotero_only=True)["items"][0]
+        self.assertIsNotNone(item["proposed_zotero_item"])
+        self.assertIsNone(item["proposed_bibtex"])
+        self.assertEqual(item["citation_key"]["status"], "not_requested")
+        self.assertFalse(any("citation key is a proposed generated key" in warning for warning in item["warnings"]))
+
     def test_verified_existing_key_is_preserved(self):
         r = record(citation_key="Lovelace2024Reproducible", citation_key_status="verified_existing", citation_key_source="Better BibTeX")
         item = plan_module.build_plan([r])["items"][0]

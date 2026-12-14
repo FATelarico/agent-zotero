@@ -31,7 +31,7 @@ Inspect the supplied page first. If necessary and available, consult an authorit
 - journal/book/conference/report details relevant to the source;
 - provenance for each field and any conflicts.
 
-Use `schemas/metadata-candidate.schema.json` for the structured candidate format. Every field that has a value must have a provenance entry. Provenance should identify the source URL, source type, verification status, and concise supporting evidence. Keep evidence excerpts short; do not copy large sections of copyrighted text.
+Use `schemas/metadata-candidate.schema.json` for the structured candidate format. Every field that has a value must have a provenance entry. Also include `field_provenance.item_type` for the proposed Zotero item type; the guarded writer requires evidence for both the title and item type. Provenance should identify the source URL, source type, verification status, and concise supporting evidence. Keep evidence excerpts short; do not copy large sections of copyrighted text.
 
 Do not invent missing fields. Use `null` or omit optional fields when the source does not establish them. Distinguish a value inferred from context from one explicitly stated by the source. If sources disagree, retain the conflict and mark the candidate `needs_review`.
 

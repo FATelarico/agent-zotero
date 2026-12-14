@@ -41,7 +41,7 @@ class LocalZoteroReadOnlyIntegrationTests(unittest.TestCase):
             data = item.get("data", item)
             self.assertIsInstance(data, dict)
             self.assertTrue(item.get("key") or data.get("key"), "each returned item should have a Zotero item key")
-            self.assertNotIn(data.get("itemType"), {"attachment", "note", "annotation"})
+            self.assertFalse(data.get("parentItem"), "top-level endpoint must not return child records")
 
     def test_collections_endpoint_is_readable(self):
         page = self.client.fetch_page("users/0/collections", limit=5, start=0)

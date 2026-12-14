@@ -12,7 +12,7 @@ python3 scripts/zotero_create_from_plan.py /tmp/ingestion-plan.json
 
 The preflight requires a running Zotero Desktop Local API because it:
 - verifies the planned destination collection still exists;
-- validates every eligible proposed item against Zotero's local `items/new?itemType=...` template and `itemTypeCreatorTypes?itemType=...` schema;
+- validates every eligible proposed item against the local `itemTypes`, `itemTypeFields?itemType=...`, and `itemTypeCreatorTypes?itemType=...` schema endpoints;
 - requires source provenance for every populated bibliographic field;
 - rechecks current top-level library items for exact DOI duplicates and possible URL/title matches;
 - validates the destination collection assignment;
@@ -62,7 +62,7 @@ It also checks the current batch for duplicates. A possible match is not automat
 
 ## Schema validation
 
-The script validates item fields against the live local Zotero item template and creator roles against the documented `itemTypeCreatorTypes` endpoint. Unknown fields, unsupported creator roles, invalid creator shapes, missing provenance, or destination mismatches block the entire write before any item is submitted.
+The script validates item types against `itemTypes`, item fields against `itemTypeFields?itemType=...`, and creator roles against `itemTypeCreatorTypes?itemType=...`. It deliberately does not call `/items/new`, which is not implemented by Zotero's Local API. Unknown fields, unsupported creator roles, invalid creator shapes, missing provenance, or destination mismatches block the entire write before any item is submitted.
 
 If Zotero's schema endpoints are unavailable, the script fails closed rather than guessing allowed fields.
 
@@ -91,3 +91,8 @@ A lost or malformed write response may leave the outcome uncertain. Inspect the 
 
 - [Item type and field requests](https://www.zotero.org/support/dev/web_api/v3/types_and_fields) documents `/items/new?itemType=...` and `/itemTypeCreatorTypes?itemType=...`.
 - [Write requests](https://www.zotero.org/support/dev/web_api/v3/write_requests) documents item creation and the editable JSON format. This skill uses the existing client's local-only, version-guarded write implementation.
+
+
+The local item/field endpoints are documented in [Zotero Item Type/Field Requests](https://www.zotero.org/support/dev/web_api/v3/types_and_fields); the Local API's supported subset is described in [Zotero Local API](https://www.zotero.org/support/dev/web_api/v3/local_api).
+
+The local creation response may represent an entry under `successful` as an item key string or as an item-shaped object. Both forms are accepted when mapping results back to proposed records; the live integration test then fetches the returned key to verify the created item.

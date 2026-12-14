@@ -265,24 +265,42 @@ def _validate_item_payload(client: ZoteroClient, payload: Any, plan_item: Mappin
 
     if item_type not in schema_cache:
         try:
-            template, _ = client.get_json("items/new", {"itemType": item_type})
+            item_types_response, _ = client.get_json("itemTypes")
+            fields_response, _ = client.get_json("itemTypeFields", {"itemType": item_type})
             creator_response, _ = client.get_json("itemTypeCreatorTypes", {"itemType": item_type})
         except ZoteroError as exc:
             raise PlanCommitError(f"Could not retrieve local Zotero schema for {item_type}: {exc}", exit_code=4) from exc
-        if not isinstance(template, Mapping) or template.get("itemType") != item_type:
-            raise PlanCommitError(f"Zotero returned an invalid item template for {item_type!r}.", exit_code=4)
-        if not isinstance(creator_response, list) or not all(isinstance(row, Mapping) and row.get("creatorType") for row in creator_response):
+
+        if not isinstance(item_types_response, list) or not all(
+            isinstance(row, Mapping) and row.get("itemType") for row in item_types_response
+        ):
+            raise PlanCommitError("Zotero returned an invalid item-type schema.", exit_code=4)
+        supported_types = {str(row["itemType"]) for row in item_types_response}
+        if item_type not in supported_types:
+            raise PlanCommitError(f"Zotero does not report {item_type!r} as a supported item type.", exit_code=3)
+
+        if not isinstance(fields_response, list) or not all(
+            isinstance(row, Mapping) and row.get("field") for row in fields_response
+        ):
+            raise PlanCommitError(f"Zotero returned an invalid field schema for {item_type!r}.", exit_code=4)
+        if not isinstance(creator_response, list) or not all(
+            isinstance(row, Mapping) and row.get("creatorType") for row in creator_response
+        ):
             raise PlanCommitError(f"Zotero returned an invalid creator-type schema for {item_type!r}.", exit_code=4)
-        allowed_fields = set(str(k) for k in template.keys())
+
+        # /items/new is a Web API endpoint but is not implemented by the Zotero
+        # Local API. Build the allowed payload schema from local schema endpoints.
+        structural_fields = {"itemType", "creators", "tags", "collections", "relations"}
+        allowed_fields = {str(row["field"]) for row in fields_response} | structural_fields
         allowed_creators = {str(row["creatorType"]) for row in creator_response}
         schema_cache[item_type] = (allowed_fields, allowed_creators)
 
     allowed_fields, allowed_creators = schema_cache[item_type]
     unknown = sorted(set(payload.keys()) - allowed_fields)
     if unknown:
-        raise PlanCommitError(f"Fields are not supported by Zotero's {item_type} template: {', '.join(unknown)}.", exit_code=3)
+        raise PlanCommitError(f"Fields are not supported by Zotero's {item_type} schema: {', '.join(unknown)}.", exit_code=3)
     if "collections" not in allowed_fields:
-        raise PlanCommitError("Zotero item template did not expose a collections field; refusing to write without schema validation.", exit_code=4)
+        raise PlanCommitError("Zotero item schema did not support collection assignment; refusing to write without schema validation.", exit_code=4)
 
     for field, value in payload.items():
         if field in {"itemType", "creators", "collections", "tags", "relations", "seeAlso"}:
@@ -403,6 +421,14 @@ def _plan_payload_items(plan: Mapping[str, Any], plan_dest: tuple[str, str | Non
     return eligible, results
 
 def _extract_result_key(value: Any) -> str | None:
+    """Extract a Zotero item key from either Local API response representation.
+
+    Zotero's Local API may return the created item's key as a string, whereas
+    other responses/translators may return an item-shaped object.
+    """
+    if isinstance(value, str):
+        key = value.strip()
+        return key or None
     if isinstance(value, Mapping):
         if value.get("key"):
             return str(value["key"])

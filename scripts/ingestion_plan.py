@@ -395,6 +395,7 @@ def build_plan(
     records: Sequence[Mapping[str, Any]], *, screening: Mapping[str, Any] | None = None,
     style: Mapping[str, Any] | None = None, collection_key: str | None = None,
     collection_name: str | None = None, allow_review_proposals: bool = True,
+    zotero_only: bool = False,
 ) -> dict[str, Any]:
     screening_map = _extract_screening_map(screening) if screening is not None else {}
     collection_key = _validate_collection_key(collection_key)
@@ -477,23 +478,27 @@ def build_plan(
         if can_propose:
             zotero_payload, payload_warnings = _zotero_payload(record, collection_key)
             warnings.extend(payload_warnings)
-            verified_key = record.get("citation_key")
-            key_status = record.get("citation_key_status")
-            key_source = record.get("citation_key_source")
-            if verified_key and key_status == "verified_existing":
-                key = str(verified_key)
-                citation_key = {"value": key, "status": "verified_existing", "source": key_source or "provided_metadata"}
+            if zotero_only:
+                citation_key = {"value": None, "status": "not_requested", "source": None}
+                bibtex_entry = None
             else:
-                key = _make_key(record, used_keys)
-                citation_key = {"value": key, "status": "proposed_generated", "source": "ingestion_plan.py"}
-                warnings.append("The BibTeX citation key is a proposed generated key, not a verified Better BibTeX key.")
-            bib_type = _entry_type(record)
-            if bib_type and fields.get("title"):
-                bib_fields, bib_warnings = _bib_fields(record, style)
-                warnings.extend(bib_warnings)
-                bibtex_entry = _render_bibtex(key, bib_type, bib_fields, style)
-            else:
-                warnings.append(f"No BibTeX entry type mapping is available for Zotero item type {item_type!r}.")
+                verified_key = record.get("citation_key")
+                key_status = record.get("citation_key_status")
+                key_source = record.get("citation_key_source")
+                if verified_key and key_status == "verified_existing":
+                    key = str(verified_key)
+                    citation_key = {"value": key, "status": "verified_existing", "source": key_source or "provided_metadata"}
+                else:
+                    key = _make_key(record, used_keys)
+                    citation_key = {"value": key, "status": "proposed_generated", "source": "ingestion_plan.py"}
+                    warnings.append("The BibTeX citation key is a proposed generated key, not a verified Better BibTeX key.")
+                bib_type = _entry_type(record)
+                if bib_type and fields.get("title"):
+                    bib_fields, bib_warnings = _bib_fields(record, style)
+                    warnings.extend(bib_warnings)
+                    bibtex_entry = _render_bibtex(key, bib_type, bib_fields, style)
+                else:
+                    warnings.append(f"No BibTeX entry type mapping is available for Zotero item type {item_type!r}.")
         plan_items.append({
             "input_index": index,
             "input_url": input_url or None,
@@ -555,6 +560,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--collection-key", help="Destination/reference collection key; without it, library root is used")
     parser.add_argument("--collection-name", help="Human-readable destination collection name")
     parser.add_argument("--no-review-proposals", action="store_true", help="Do not draft payloads for records requiring review")
+    parser.add_argument("--zotero-only", action="store_true", help="Include proposed Zotero JSON only; omit BibTeX entry drafts and citation-key proposals")
     parser.add_argument("--output", help="Write JSON plan to a new file; existing files are never overwritten")
     args = parser.parse_args(argv)
     try:
@@ -566,7 +572,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             raise PlanError("Style profile must be a JSON object.")
         plan = build_plan(records, screening=screening, style=style,
                           collection_key=args.collection_key, collection_name=args.collection_name,
-                          allow_review_proposals=not args.no_review_proposals)
+                          allow_review_proposals=not args.no_review_proposals, zotero_only=args.zotero_only)
         encoded = json.dumps(plan, ensure_ascii=False, indent=2) + "\n"
         if args.output:
             target = Path(args.output).expanduser()

@@ -3,11 +3,91 @@
 Set the installed path once in a shell:
 
 ```sh
-SKILL_ROOT="$HOME/.agents/skills/zotero-local-api"
+SKILL_ROOT="$HOME/.agents/skills/agent-zotero"
 ZOTERO="python3 $SKILL_ROOT/scripts/zotero_local.py"
 ```
 
 The examples below show the helper's arguments directly. If your shell does not expand a command stored in a variable, use `python3 "$SKILL_ROOT/scripts/zotero_local.py"` instead.
+
+## End-to-end URL-to-Zotero ingestion
+
+The complete workflow is coordinated by `scripts/ingest_urls.py`. Codex performs source inspection between the local screening and metadata preparation stages; the CLI cannot call Codex's browsing tools itself.
+
+### 1. Resolve a named collection
+
+```sh
+python3 "$SKILL_ROOT/scripts/zotero_local.py" list-collections --json
+```
+
+Resolve the requested collection name to one exact key. Ask if the name is ambiguous. If no collection is specified, the style corpus is the whole library and the destination is the library root.
+
+### 2. Screen URLs before browsing
+
+Create a new work directory for each run. For URLs supplied in chat, Codex can first write a temporary `urls.txt` file.
+
+```sh
+python3 "$SKILL_ROOT/scripts/ingest_urls.py" screen \
+  --urls-file urls.txt \
+  --work-dir /tmp/zotero-ingest-trade-001 \
+  --collection-key ABCD2345 \
+  --collection-name "International Trade"
+```
+
+Use repeated `--url "https://..."` options instead of `--urls-file` if convenient. Omit the collection options when no collection was specified.
+
+The screen stage writes:
+- `screening.json`: local URL/identifier match results.
+- `research-queue.json`: unique URLs that need source inspection or identity clarification.
+- `manifest.json`: run destination, options, and stage status.
+
+The helper does not fetch URLs. Exact DOI/ISBN matches and repeated batch inputs should not be researched or proposed for creation by default. URL-only matches remain review candidates.
+
+### 3. Inspect sources and search by title
+
+Codex reads `research-queue.json`, uses the browsing tools available in its runtime to inspect unresolved pages, and writes a provenance-aware `candidates.json` matching `schemas/metadata-candidate.schema.json`.
+
+Each candidate must preserve the original supplied `input_url`. Each populated field must have `field_provenance` with source URL, source type, verification status, and concise evidence. Search the local library by exact title and corroborating author/year/venue before deeper enrichment. Do not treat similar titles alone as duplicates.
+
+### 4. Resolve metadata and profile the style corpus
+
+```sh
+python3 "$SKILL_ROOT/scripts/ingest_urls.py" prepare \
+  --work-dir /tmp/zotero-ingest-trade-001 \
+  --candidates /path/to/candidates.json
+```
+
+This runs `metadata_resolve.py`, `record_normalize.py`, and `style_profile.py`. It produces:
+- `resolved.json`
+- `normalized.json`
+- `style-profile.json`
+- updated `manifest.json`
+
+The style corpus is the specified collection (optionally including descendants if `--include-subcollections` was set at screening), or the whole library when no collection was specified. The workflow skips Better BibTeX export profiling because this implementation targets Zotero JSON only. An existing `.bib` file can be passed as read-only context using `--bib-file`.
+
+After this command, inspect `normalized.json` and `style-profile.json`. Apply evidence-supported Zotero-native field choices based on comparable records; preserve provenance and do not alter facts just to match a pattern.
+
+### 5. Generate a plan and preflight
+
+```sh
+python3 "$SKILL_ROOT/scripts/ingest_urls.py" plan \
+  --work-dir /tmp/zotero-ingest-trade-001
+```
+
+This creates `ingestion-plan.json` and `preflight.json`. The plan contains proposed Zotero JSON only; no BibTeX file or citation key is generated. Preflight checks the current destination, duplicate candidates, and the live `itemTypes`, `itemTypeFields`, and `itemTypeCreatorTypes` schemas, as well as field provenance. It does not write to Zotero.
+
+Read the two JSON files and show the user the destination, existing matches, proposed bibliographic fields, exact Zotero payloads, and warnings. Only `ready_to_create` records with `no_match` status and no validation conflicts are eligible for a subsequent write. Ask for explicit approval of the exact records and destination before committing.
+
+### 6. Commit only after approval
+
+For a collection-targeted plan:
+
+```sh
+python3 "$SKILL_ROOT/scripts/zotero_create_from_plan.py" \
+  /tmp/zotero-ingest-trade-001/ingestion-plan.json \
+  --confirm --collection-key ABCD2345
+```
+
+For a library-root plan, use `--confirm --library-root`. The acknowledgement must match the plan exactly. This requests local Zotero write authorization and uses the existing version-guarded client. Never retry an uncertain write until Zotero has been inspected.
 
 ## Diagnostics and discovery
 
@@ -138,3 +218,6 @@ python3 "$SKILL_ROOT/scripts/zotero_local.py" import-records --file selected.bib
 ```
 
 Imports create new records only. DOI matches are skipped; normalized title + year + first-author matches are also skipped. The heuristic is conservative, so review the dry-run output. Zotero 10+ and an approved local write authorization are required. Imports over 50 records are split into batches, and Zotero may prompt for each batch. Review the returned partial-failure data if any batch fails.
+
+
+The current URL-ingestion workflow is Zotero-JSON-only. It produces a review plan and live schema preflight; it does not write a `.bib` file or propose citation keys. The standalone export/synchronization commands remain available for separate user requests.

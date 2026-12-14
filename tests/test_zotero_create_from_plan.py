@@ -76,8 +76,15 @@ class FakeClient:
         self.calls.append(("get_json", path, params))
         if path == f"users/0/collections/{COLLECTION_KEY}":
             return {"key": COLLECTION_KEY, "data": {"key": COLLECTION_KEY, "name": "Test collection"}}, None
-        if path == "items/new":
-            return dict(self.template), None
+        if path == "itemTypes":
+            return [{"itemType": "journalArticle"}, {"itemType": "webpage"}, {"itemType": "note"}], None
+        if path == "itemTypeFields":
+            if not isinstance(params, dict) or not params.get("itemType"):
+                raise AssertionError("itemTypeFields requires itemType")
+            fields = [k for k in self.template if k not in {
+                "itemType", "creators", "tags", "collections", "relations"
+            }]
+            return [{"field": field, "localized": field} for field in fields], None
         if path == "itemTypeCreatorTypes":
             return list(self.creator_types), None
         raise AssertionError(f"Unexpected GET path: {path}")
@@ -109,8 +116,10 @@ class CreateFromPlanTests(unittest.TestCase):
         self.assertFalse(result["writes_performed"])
         self.assertEqual(result["would_create_count"], 1)
         self.assertIsNone(client.created)
-        self.assertIn(("get_json", "items/new", {"itemType": "journalArticle"}), client.calls)
+        self.assertIn(("get_json", "itemTypes", None), client.calls)
+        self.assertIn(("get_json", "itemTypeFields", {"itemType": "journalArticle"}), client.calls)
         self.assertIn(("get_json", "itemTypeCreatorTypes", {"itemType": "journalArticle"}), client.calls)
+        self.assertFalse(any(call[1] == "items/new" for call in client.calls if call[0] == "get_json"))
 
     def test_commit_requires_explicit_destination_acknowledgement(self):
         with self.assertRaises(writer.PlanCommitError):
@@ -290,6 +299,18 @@ class CreateFromPlanTests(unittest.TestCase):
         self.assertFalse(result["ok"])
         self.assertFalse(result["writes_performed"])
         self.assertIsNone(client.created)
+
+    def test_creation_results_accept_string_item_keys(self):
+        item = make_plan_item()
+        eligible = [{"input_index": 7, "plan_item": item, "payload": item["proposed_zotero_item"]}]
+        rows = writer._write_result_rows(
+            {"successful": {"0": "ABCD1234"}, "unchanged": {}, "failed": {}},
+            eligible,
+        )
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["status"], "created")
+        self.assertEqual(rows[0]["item_key"], "ABCD1234")
+        self.assertEqual(rows[0]["input_index"], 7)
 
     def test_creation_results_map_back_to_plan_items(self):
         client = FakeClient()
