@@ -1,7 +1,9 @@
 # Agent Zotero
 
 <div align="right">
-    <img src="https://img.shields.io/badge/Available%20on-AgentSkill.sh-red?logo=agentskills"/>
+    <a href="https://agentskill.sh/@fatelarico/agent-zotero" target="_blank">
+        <img src="https://img.shields.io/badge/Available%20on-AgentSkill.sh-red?logo=agentskills"/>
+    </a>
     <img src="https://img.shields.io/github/actions/workflow/status/FATelarico/agent-zotero/tests.yml?branch=main&label=pytest"/>
 </div>
 </br>
