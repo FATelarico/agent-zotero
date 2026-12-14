@@ -504,6 +504,8 @@ def build_parser() -> argparse.ArgumentParser:
     prepare = sub.add_parser("prepare", help="Resolve metadata, normalize records, and profile the selected collection.")
     prepare.add_argument("--work-dir", required=True)
     prepare.add_argument("--candidates", required=True, help="Codex-created provenance-aware candidate JSON.")
+    prepare.add_argument("--collection-key", help="Optional assertion of the collection key recorded during screening.")
+    prepare.add_argument("--collection-name", help="Optional assertion of the collection name recorded during screening; requires --collection-key.")
     prepare.add_argument("--bib-file", help="Optional existing .bib file; read-only.")
     prepare.add_argument("--target-item-type", help="Override the inferred target item type.")
 

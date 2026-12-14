@@ -152,7 +152,20 @@ class IngestUrlsOrchestrationTests(unittest.TestCase):
                     raise AssertionError(command)
                 return SimpleNamespace(returncode=0, stdout="", stderr="")
             with patch.object(ingest.subprocess, "run", side_effect=fake_run):
-                result = ingest.run_prepare(args(work_dir=str(work_dir), candidates=str(candidates_path)))
+                parser = ingest.build_parser()
+                argv = ["prepare", "--work-dir", str(work_dir), "--candidates", str(candidates_path)]
+                for flags, message in (
+                    (["--collection-key", "EFGH2345"], "destination differs"),
+                    (["--collection-key", COLLECTION_KEY, "--collection-name", "Other"], "destination differs"),
+                    (["--collection-name", "Trade"], "cannot be used without"),
+                ):
+                    with self.subTest(flags=flags):
+                        with self.assertRaisesRegex(ingest.WorkflowError, message):
+                            ingest.run_prepare(parser.parse_args(argv + flags))
+                parsed = parser.parse_args(argv)
+                self.assertIsNone(parsed.collection_key)
+                self.assertIsNone(parsed.collection_name)
+                result = ingest.run_prepare(parsed)
             self.assertEqual(result["status"], "complete")
             self.assertTrue((work_dir / "resolved.json").is_file())
             self.assertTrue((work_dir / "normalized.json").is_file())
