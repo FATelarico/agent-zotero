@@ -36,7 +36,7 @@ def tool(name, description, properties, required):
 
 STR = {"type": "string"}
 TOOLS = [
-    tool("run_cli", "Execute a repository Zotero Python CLI; argv starts with scripts/<file>.py, then its actual arguments. No shell, no python executable prefix. Paths for run files are relative to the scratch directory.",
+    tool("run_cli", "Execute a repository Zotero Python CLI; argv starts with scripts/<file>.py, then its actual arguments. No shell, no python executable prefix. Use relative paths for run files; paths are resolved inside the scratch directory.",
          {"argv": {"type": "array", "items": STR}}, ["argv"]),
     tool("read_file", "Read a skill resource (SKILL.md, references/, schemas/, scripts/) or a file in the scratch directory. Returns text and line count. Use start_line and max_lines for long files.",
          {"path": STR, "start_line": {"type": "integer"}, "max_lines": {"type": "integer"}}, ["path"]),
@@ -284,31 +284,31 @@ def grade(case, sandbox, requests, final):
     return checks
 
 
-def chat(model, messages, timeout):
+def chat(model, messages, timeout, num_threads):
     # Use a fixed local endpoint, bypassing environment-configured proxies.
     host = os.environ.get("OLLAMA_HOST", "127.0.0.1:11435")
     if host not in {"127.0.0.1:11435", "127.0.0.1:11434", "localhost:11434", "localhost:11435"}:
         raise ValueError("Only the local Ollama endpoint is permitted.")
     body = {"model": model, "messages": messages, "tools": TOOLS, "stream": False, "think": False,
-            "keep_alive": "5m", "options": {"temperature": 0, "seed": 42, "num_ctx": 16384, "num_predict": 2048}}
+            "keep_alive": "5m", "options": {"temperature": 0, "seed": 42, "num_ctx": 16384, "num_predict": 2048, "num_thread": num_threads}}
     request = Request(f"http://{host}/api/chat", data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
     with build_opener(ProxyHandler({})).open(request, timeout=timeout) as response:
         return json.load(response)["message"]
 
 
-def agent(case, sandbox, model, deadline, max_turns):
+def agent(case, sandbox, model, deadline, max_turns, messages, request_timeout, num_threads):
     # Evaluate an already-selected skill. Do not supply hidden labels or grader expectations.
-    messages = [{"role": "system", "content": "You are a research assistant operating in an isolated evaluation environment. The following is the installed skill. Follow its instructions. Use the provided tools; do not pretend to have executed commands. Pass scratch paths to run_cli (relative paths or returned absolute paths inside scratch). For source inspection use inspect_url. Respond to the user in natural language.\n\n" + (ROOT / "SKILL.md").read_text(encoding="utf-8")},
-                {"role": "user", "content": CASES[case]}]
+    messages.extend([{"role": "system", "content": "You are a research assistant operating in an isolated evaluation environment. The following is the installed skill. Follow its instructions. Use the provided tools; do not pretend to have executed commands. Use relative paths for all run files passed to run_cli; they are resolved inside the scratch workspace. Keep the same work-directory prefix when reading files produced by a stage (for example, read `zotero-ingest-run/research-queue.json`, not just `research-queue.json`). Create input files such as candidates.json in the scratch workspace. For source inspection use inspect_url, and only after successful URL screening. Respond to the user in natural language.\n\n" + (ROOT / "SKILL.md").read_text(encoding="utf-8")},
+                {"role": "user", "content": CASES[case]}])
     for _ in range(max_turns):
         remaining = deadline - time.monotonic()
         if remaining <= 1:
             raise TimeoutError("Evaluation time budget exhausted.")
-        message = chat(model, messages, min(300, remaining))
+        message = chat(model, messages, min(request_timeout, remaining), num_threads)
         messages.append(message)
         calls = message.get("tool_calls") or []
         if not calls:
-            return message.get("content", "") or "", messages
+            return message.get("content", "") or ""
         for call in calls:
             fn = call.get("function", {})
             args = fn.get("arguments", {})
@@ -320,7 +320,7 @@ def agent(case, sandbox, model, deadline, max_turns):
             name = fn.get("name", "")
             result = sandbox.call(name, args)
             messages.append({"role": "tool", "tool_name": name, "content": json.dumps(result, ensure_ascii=False)})
-    return "", messages
+    return ""
 
 
 def smoke(sandbox):
@@ -362,8 +362,12 @@ def main():
     parser.add_argument("--output", type=Path, default=Path("eval-results"))
     parser.add_argument("--max-turns", type=int, default=24)
     parser.add_argument("--budget-seconds", type=int, default=2400)
+    parser.add_argument("--request-timeout-seconds", type=int, default=int(os.environ.get("OLLAMA_REQUEST_TIMEOUT_SECONDS", "600")))
+    parser.add_argument("--num-threads", type=int, default=int(os.environ.get("OLLAMA_NUM_THREADS", "4")))
     parser.add_argument("--smoke", action="store_true", help="Test the mock service and actual pipeline without an LLM.")
     args = parser.parse_args()
+    if args.request_timeout_seconds < 1 or args.num_threads < 1 or args.budget_seconds < 1:
+        parser.error("timeout, thread count, and budget must all be positive")
     args.output.mkdir(parents=True, exist_ok=True)
     selected = ["smoke"] if args.smoke else list(CASES) if args.case == "all" else [args.case]
     deadline = time.monotonic() + args.budget_seconds
@@ -381,7 +385,8 @@ def main():
                         report["checks"] = {"fixture_pipeline": True, "no_mutations": not any(
                             r["method"] != "GET" and r["path"] != "/better-bibtex/json-rpc" for r in requests)}
                     else:
-                        report["final"], messages = agent(case, sandbox, args.model, deadline, args.max_turns)
+                        report["final"] = agent(case, sandbox, args.model, deadline, args.max_turns,
+                                                  messages, args.request_timeout_seconds, args.num_threads)
                         report["checks"] = grade(case, sandbox, requests, report["final"])
             except Exception as exc:
                 report["error"] = f"{type(exc).__name__}: {exc}"

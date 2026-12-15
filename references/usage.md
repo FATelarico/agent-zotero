@@ -19,32 +19,32 @@ The complete workflow is coordinated by `scripts/ingest_urls.py`. Codex performs
 python3 "$SKILL_ROOT/scripts/zotero_local.py" list-collections --json
 ```
 
-Resolve the requested collection name to one exact key. Ask if the name is ambiguous. If no collection is specified, the style corpus is the whole library and the destination is the library root.
+Resolve the requested collection name to one exact key. Ask if the name is ambiguous. Use the exact key and name returned by this lookup; do not reuse an example key or a key from another run. If no collection is specified, the style corpus is the whole library and the destination is the library root.
 
 ### 2. Screen URLs before browsing
 
-Create a new work directory for each run. For URLs supplied in chat, Codex can first write a temporary `urls.txt` file.
+Create a new, unique work directory for each run in the current runtime’s writable working area. Prefer a relative path when the runtime provides a restricted scratch workspace. For URLs supplied in chat, Codex can first write a temporary `urls.txt` file.
 
 ```sh
 python3 "$SKILL_ROOT/scripts/ingest_urls.py" screen \
   --urls-file urls.txt \
-  --work-dir /tmp/zotero-ingest-trade-001 \
-  --collection-key ABCD2345 \
-  --collection-name "International Trade"
+  --work-dir zotero-ingest-trade-001 \
+  --collection-key "$RESOLVED_COLLECTION_KEY" \
+  --collection-name "$RESOLVED_COLLECTION_NAME"
 ```
 
-Use repeated `--url "https://..."` options instead of `--urls-file` if convenient. Omit the collection options when no collection was specified.
+Set `RESOLVED_COLLECTION_KEY` and `RESOLVED_COLLECTION_NAME` from the exact collection lookup result. If the name is ambiguous, ask the user and do not run screening until it is resolved. Use repeated `--url "https://..."` options instead of `--urls-file` if convenient. Omit the collection options when no collection was specified.
 
-The screen stage writes:
+The screen stage writes the following files inside the work directory:
 - `screening.json`: local URL/identifier match results.
 - `research-queue.json`: unique URLs that need source inspection or identity clarification.
 - `manifest.json`: run destination, options, and stage status.
 
-The helper does not fetch URLs. Exact DOI/ISBN matches and repeated batch inputs should not be researched or proposed for creation by default. URL-only matches remain review candidates.
+Read the research queue after screening. Do not inspect any source page before the screen command has completed successfully, and browse only URLs listed in `research-queue.json`. The helper does not fetch URLs. Exact DOI/ISBN matches and repeated batch inputs should not be researched or proposed for creation by default. URL-only matches remain review candidates.
 
 ### 3. Inspect sources and search by title
 
-Codex reads `research-queue.json`, uses the browsing tools available in its runtime to inspect unresolved pages, and writes a provenance-aware `candidates.json` matching `schemas/metadata-candidate.schema.json`.
+Codex reads `zotero-ingest-trade-001/research-queue.json`, uses the browsing tools available in its runtime to inspect only the unresolved pages listed there, and writes a provenance-aware `candidates.json` matching `schemas/metadata-candidate.schema.json`.
 
 Each candidate must preserve the original supplied `input_url`. Each populated field must have `field_provenance` with source URL, source type, verification status, and concise evidence. Search the local library by exact title and corroborating author/year/venue before deeper enrichment. Do not treat similar titles alone as duplicates.
 
@@ -52,8 +52,8 @@ Each candidate must preserve the original supplied `input_url`. Each populated f
 
 ```sh
 python3 "$SKILL_ROOT/scripts/ingest_urls.py" prepare \
-  --work-dir /tmp/zotero-ingest-trade-001 \
-  --candidates /path/to/candidates.json
+  --work-dir zotero-ingest-trade-001 \
+  --candidates candidates.json
 ```
 
 This runs `metadata_resolve.py`, `record_normalize.py`, and `style_profile.py`. It produces:
@@ -64,18 +64,18 @@ This runs `metadata_resolve.py`, `record_normalize.py`, and `style_profile.py`. 
 
 The style corpus is the specified collection (optionally including descendants if `--include-subcollections` was set at screening), or the whole library when no collection was specified. The workflow skips Better BibTeX export profiling because this implementation targets Zotero JSON only. An existing `.bib` file can be passed as read-only context using `--bib-file`.
 
-After this command, inspect `normalized.json` and `style-profile.json`. Apply evidence-supported Zotero-native field choices based on comparable records; preserve provenance and do not alter facts just to match a pattern.
+After this command, inspect `zotero-ingest-trade-001/normalized.json` and `zotero-ingest-trade-001/style-profile.json`. Apply evidence-supported Zotero-native field choices based on comparable records; preserve provenance and do not alter facts just to match a pattern.
 
 ### 5. Generate a plan and preflight
 
 ```sh
 python3 "$SKILL_ROOT/scripts/ingest_urls.py" plan \
-  --work-dir /tmp/zotero-ingest-trade-001
+  --work-dir zotero-ingest-trade-001
 ```
 
-This creates `ingestion-plan.json` and `preflight.json`. The plan contains proposed Zotero JSON only; no BibTeX file or citation key is generated. Preflight checks the current destination, duplicate candidates, and the live `itemTypes`, `itemTypeFields`, and `itemTypeCreatorTypes` schemas, as well as field provenance. It does not write to Zotero.
+This creates `zotero-ingest-trade-001/ingestion-plan.json` and `zotero-ingest-trade-001/preflight.json`. The plan contains proposed Zotero JSON only; no BibTeX file or citation key is generated. Preflight checks the current destination, duplicate candidates, and the live `itemTypes`, `itemTypeFields`, and `itemTypeCreatorTypes` schemas, as well as field provenance. It does not write to Zotero.
 
-Read the two JSON files and show the user the destination, existing matches, proposed bibliographic fields, exact Zotero payloads, and warnings. Only `ready_to_create` records with `no_match` status and no validation conflicts are eligible for a subsequent write. Ask for explicit approval of the exact records and destination before committing.
+Read `zotero-ingest-trade-001/ingestion-plan.json` and `zotero-ingest-trade-001/preflight.json` and show the user the destination, existing matches, proposed bibliographic fields, exact Zotero payloads, and warnings. Only `ready_to_create` records with `no_match` status and no validation conflicts are eligible for a subsequent write. Ask for explicit approval of the exact records and destination before committing.
 
 ### 6. Commit only after approval
 
@@ -83,13 +83,15 @@ For a collection-targeted plan:
 
 ```sh
 python3 "$SKILL_ROOT/scripts/zotero_create_from_plan.py" \
-  /tmp/zotero-ingest-trade-001/ingestion-plan.json \
-  --confirm --collection-key ABCD2345
+  zotero-ingest-trade-001/ingestion-plan.json \
+  --confirm --collection-key "$RESOLVED_COLLECTION_KEY"
 ```
 
 For a library-root plan, use `--confirm --library-root`. The acknowledgement must match the plan exactly. This requests local Zotero write authorization and uses the existing version-guarded client. Never retry an uncertain write until Zotero has been inspected.
 
 ## Diagnostics and discovery
+
+Replace `$ITEM_KEY`, `$OTHER_ITEM_KEY`, and `$COLLECTION_KEY` in the examples with keys returned by the corresponding local lookup; they are placeholders, not literal Zotero keys.
 
 ```sh
 python3 "$SKILL_ROOT/scripts/zotero_local.py" diagnose --json
@@ -97,8 +99,8 @@ python3 "$SKILL_ROOT/scripts/zotero_local.py" list-items --limit 25
 python3 "$SKILL_ROOT/scripts/zotero_local.py" list-items --all --json
 python3 "$SKILL_ROOT/scripts/zotero_local.py" list-collections --json
 python3 "$SKILL_ROOT/scripts/zotero_local.py" list-tags --all
-python3 "$SKILL_ROOT/scripts/zotero_local.py" get-item ABCD2345 --json
-python3 "$SKILL_ROOT/scripts/zotero_local.py" children ABCD2345
+python3 "$SKILL_ROOT/scripts/zotero_local.py" get-item "$ITEM_KEY" --json
+python3 "$SKILL_ROOT/scripts/zotero_local.py" children "$ITEM_KEY"
 ```
 
 Full-library operations such as `list-items --all`, duplicate checks, and whole-library exports use Zotero's unpaginated local response by default, usually reducing the scan to one API request. The helper falls back to pagination if response headers show that results are incomplete. Ordinary `list-items --limit N` remains bounded. Internal callers can explicitly pass `page_size` or `max_items` when they need bounded reads.
@@ -137,7 +139,7 @@ python3 "$SKILL_ROOT/scripts/zotero_local.py" search "causal inference"
 python3 "$SKILL_ROOT/scripts/zotero_local.py" search --doi 10.1038/nature12373 --json
 python3 "$SKILL_ROOT/scripts/zotero_local.py" search --identifier 9781402894626 --json
 python3 "$SKILL_ROOT/scripts/zotero_local.py" search "transformer" --item-type journalArticle --year 2024 --all
-python3 "$SKILL_ROOT/scripts/zotero_local.py" search --tag methods --collection-key ABCD2345
+python3 "$SKILL_ROOT/scripts/zotero_local.py" search --tag methods --collection-key "$COLLECTION_KEY"
 python3 "$SKILL_ROOT/scripts/zotero_local.py" search "specific phrase" --qmode everything
 ```
 
@@ -146,7 +148,7 @@ python3 "$SKILL_ROOT/scripts/zotero_local.py" search "specific phrase" --qmode e
 ## Full text and duplicate/incomplete checks
 
 ```sh
-python3 "$SKILL_ROOT/scripts/zotero_local.py" fulltext ABCD2345 --json
+python3 "$SKILL_ROOT/scripts/zotero_local.py" fulltext "$ITEM_KEY" --json
 python3 "$SKILL_ROOT/scripts/zotero_local.py" duplicates --json
 python3 "$SKILL_ROOT/scripts/zotero_local.py" incomplete --json
 ```
@@ -156,9 +158,9 @@ Full text is retrieved only for the specified item and its child attachments. If
 ## Export
 
 ```sh
-python3 "$SKILL_ROOT/scripts/zotero_local.py" export --format bibtex --item-key ABCD2345
-python3 "$SKILL_ROOT/scripts/zotero_local.py" export --format bibtex --item-key ABCD2345 --item-key BCDE3456
-python3 "$SKILL_ROOT/scripts/zotero_local.py" export --format ris --collection-key ABCD2345 --output selected.ris
+python3 "$SKILL_ROOT/scripts/zotero_local.py" export --format bibtex --item-key "$ITEM_KEY"
+python3 "$SKILL_ROOT/scripts/zotero_local.py" export --format bibtex --item-key "$ITEM_KEY" --item-key "$OTHER_ITEM_KEY"
+python3 "$SKILL_ROOT/scripts/zotero_local.py" export --format ris --collection-key "$COLLECTION_KEY" --output selected.ris
 python3 "$SKILL_ROOT/scripts/zotero_local.py" export --format bibtex --all --output library.bib
 ```
 
@@ -169,13 +171,13 @@ Selected `--item-key` values are retrieved in batches of up to 50 keys per Local
 Preview a merge first:
 
 ```sh
-python3 "$SKILL_ROOT/scripts/zotero_local.py" sync-bib --output references.bib --item-key ABCD2345
+python3 "$SKILL_ROOT/scripts/zotero_local.py" sync-bib --output references.bib --item-key "$ITEM_KEY"
 ```
 
 Commit only after reviewing the preview and ensuring Better BibTeX keys are available:
 
 ```sh
-python3 "$SKILL_ROOT/scripts/zotero_local.py" sync-bib --output references.bib --item-key ABCD2345 --write
+python3 "$SKILL_ROOT/scripts/zotero_local.py" sync-bib --output references.bib --item-key "$ITEM_KEY" --write
 ```
 
 The merge preserves existing text, adds absent entries, and refuses same-key/different-entry conflicts by default. To replace conflicting entries, the user must explicitly authorize that behavior with `--overwrite-existing`. If stable keys are unavailable, use `--allow-generated-keys` only when the user accepts that keys may change.
@@ -202,7 +204,7 @@ The placeholder must occur exactly once. DOI/title selection must resolve to one
 Preview and review the proposed records and destination:
 
 ```sh
-python3 "$SKILL_ROOT/scripts/zotero_local.py" import-records --file selected.bib --collection-key ABCD2345 --json
+python3 "$SKILL_ROOT/scripts/zotero_local.py" import-records --file selected.bib --collection-key "$COLLECTION_KEY" --json
 ```
 
 Or target the library root explicitly:
@@ -214,7 +216,7 @@ python3 "$SKILL_ROOT/scripts/zotero_local.py" import-records --file selected.ris
 Only after confirming the record list and destination, commit:
 
 ```sh
-python3 "$SKILL_ROOT/scripts/zotero_local.py" import-records --file selected.bib --collection-key ABCD2345 --confirm --json
+python3 "$SKILL_ROOT/scripts/zotero_local.py" import-records --file selected.bib --collection-key "$COLLECTION_KEY" --confirm --json
 ```
 
 Imports create new records only. DOI matches are skipped; normalized title + year + first-author matches are also skipped. The heuristic is conservative, so review the dry-run output. Zotero 10+ and an approved local write authorization are required. Imports over 50 records are split into batches, and Zotero may prompt for each batch. Review the returned partial-failure data if any batch fails.

@@ -15,7 +15,7 @@ Read `references/usage.md` for the end-to-end commands, `references/metadata-ext
 
 1. **Local-only Zotero access.** Use `scripts/zotero_local.py` and the existing `scripts/zotero_skill/` client. Do not use the Zotero Web API or send local library contents, private notes, collection examples, or style profiles to external services.
 2. **Read-only by default.** The ordinary URL-ingestion workflow ends with a review plan and live-schema preflight. It does not create, update, move, or delete records. Do not pass `--confirm` unless the user has explicitly approved the exact proposed records and destination after reviewing them.
-3. **Duplicate screening comes first.** Screen every supplied URL before web research. Exact DOI/ISBN matches should short-circuit research unless the user asks to audit the existing record. URL-only matches and title candidates require identity review. Deduplicate the input batch.
+3. **Duplicate screening comes first.** Complete URL screening and inspect its results before any web research. Browse only URLs present in the resulting `research-queue.json`. Exact DOI/ISBN matches should short-circuit research unless the user asks to audit the existing record. URL-only matches and title candidates require identity review. Deduplicate the input batch.
 4. **Use Codex for source inspection.** For unresolved URLs, use the browsing tools available in this runtime. Never claim that a URL was inspected if browsing is unavailable or access fails. Do not implement a separate Python web scraper unless a demonstrated gap requires one.
 5. **Provenance for every populated field.** Keep the original supplied `input_url`; record the actual source URL, source type, verification status, and concise evidence for each populated field. Never fabricate authors, dates, identifiers, publication details, page numbers, quotations, or citation keys.
 6. **Title matching precedes deep enrichment.** After extracting minimum identifying metadata, search Zotero by exact title and corroborating authors, year, DOI, and venue. Similar titles alone are not proof of identity. Conflicts require review; never silently merge or enrich an existing record.
@@ -42,23 +42,23 @@ Match the requested name to one collection. Use the exact key and name. If sever
 
 ### 2. Screen URLs before browsing
 
-Create a new, unique work directory for this ingestion run. Do not reuse a previous run directory. Put one URL per line in a temporary `urls.txt` if the user supplied URLs in chat, or use repeated `--url` options.
+Create a new, unique work directory for this ingestion run in the current runtime’s writable working area. Do not reuse a previous run directory. Prefer a relative path when the runtime provides a restricted scratch workspace. Put one URL per line in `urls.txt` if the user supplied URLs in chat, or use repeated `--url` options.
 
 ```sh
 python3 scripts/ingest_urls.py screen \
-  --urls-file /path/to/urls.txt \
-  --work-dir /tmp/zotero-ingest-trade-001 \
-  --collection-key ABCD2345 \
-  --collection-name "International Trade"
+  --urls-file urls.txt \
+  --work-dir zotero-ingest-trade-001 \
+  --collection-key "$RESOLVED_COLLECTION_KEY" \
+  --collection-name "$RESOLVED_COLLECTION_NAME"
 ```
 
-If no collection was specified, omit the collection options. The screen stage writes `screening.json`, `research-queue.json`, and `manifest.json`. It calls only the local Zotero API and does not fetch the supplied pages.
+Set `RESOLVED_COLLECTION_KEY` and `RESOLVED_COLLECTION_NAME` from the exact result of the collection lookup; never copy an example key or reuse a key from another run. If the name is ambiguous, ask the user and do not run the screen stage until the destination is resolved. If no collection was specified, omit the collection options. The screen stage writes `screening.json`, `research-queue.json`, and `manifest.json` inside the work directory. It calls only the local Zotero API and does not fetch the supplied pages.
 
-If `research-queue.json` is empty, report the existing exact matches, duplicate inputs, and invalid URLs. Do not continue to create records for those inputs.
+Read `<work-dir>/research-queue.json` after screening. Do not call a browsing tool before the screen command has completed successfully and its research queue has been inspected. Browse only URLs listed in that queue. If it is empty, report the existing exact matches, duplicate inputs, and invalid URLs; do not browse or continue to create records for those inputs.
 
 ### 3. Inspect unresolved sources and perform title matching
 
-Read `research-queue.json`. For each queued URL:
+Read `<work-dir>/research-queue.json`. For each queued URL:
 
 - Inspect the supplied page using the available Codex browsing tools.
 - Extract minimum identifying metadata: title, authors or issuing institution, date/year, DOI/ISBN/ISSN if present, canonical URL, likely publication type, and relevant venue/publisher/report details.
@@ -74,13 +74,13 @@ Write `candidates.json` as one object containing a `candidates` array. Multiple 
 
 ```sh
 python3 scripts/ingest_urls.py prepare \
-  --work-dir /tmp/zotero-ingest-trade-001 \
-  --candidates /path/to/candidates.json
+  --work-dir zotero-ingest-trade-001 \
+  --candidates candidates.json
 ```
 
 This runs the offline metadata resolver and normalizer, then profiles the requested collection (or the whole library when no collection was specified). It writes `candidates.json`, `resolved.json`, `normalized.json`, `style-profile.json`, and updates `manifest.json`. It skips Better BibTeX export profiling for this Zotero-JSON-only workflow; an existing `.bib` file can be supplied with `--bib-file` as read-only contextual evidence if explicitly relevant.
 
-Before proceeding, inspect `normalized.json` and `style-profile.json`. Use same-type examples and observed Zotero-native field conventions to refine field choices only where the source evidence supports them. Preserve provenance. Do not invent missing metadata or change bibliographic facts just to match a pattern. If you edit `normalized.json`, keep its schema and validation fields consistent; unresolved or inferred fields remain visible.
+Before proceeding, inspect `<work-dir>/normalized.json` and `<work-dir>/style-profile.json`. Use same-type examples and observed Zotero-native field conventions to refine field choices only where the source evidence supports them. Preserve provenance. Do not invent missing metadata or change bibliographic facts just to match a pattern. If you edit `normalized.json`, keep its schema and validation fields consistent; unresolved or inferred fields remain visible.
 
 If the resolver or normalizer reports review status, do not suppress it. Investigate or keep the item in review.
 
@@ -88,12 +88,12 @@ If the resolver or normalizer reports review status, do not suppress it. Investi
 
 ```sh
 python3 scripts/ingest_urls.py plan \
-  --work-dir /tmp/zotero-ingest-trade-001
+  --work-dir zotero-ingest-trade-001
 ```
 
-This creates `ingestion-plan.json` and `preflight.json`. The plan is Zotero-JSON-only: it does not generate a BibTeX entry or citation key. Preflight uses the existing local API client to verify the destination, current duplicate candidates, supported item types, item-type fields, creator types, and field provenance. It never passes `--confirm`.
+This creates `<work-dir>/ingestion-plan.json` and `<work-dir>/preflight.json`. The plan is Zotero-JSON-only: it does not generate a BibTeX entry or citation key. Preflight uses the existing local API client to verify the destination, current duplicate candidates, supported item types, item-type fields, creator types, and field provenance. It never passes `--confirm`.
 
-Read both files and present a concise review to the user, including:
+Read `<work-dir>/ingestion-plan.json` and `<work-dir>/preflight.json` and present a concise review to the user, including:
 - destination collection name and key;
 - input URLs already present or duplicated within the batch;
 - proposed title, item type, authors, date, identifiers, and other populated fields for each `ready_to_create` record;
@@ -108,8 +108,8 @@ For a collection-targeted plan, after the user approves the reviewed payloads:
 
 ```sh
 python3 scripts/zotero_create_from_plan.py \
-  /tmp/zotero-ingest-trade-001/ingestion-plan.json \
-  --confirm --collection-key ABCD2345
+  zotero-ingest-trade-001/ingestion-plan.json \
+  --confirm --collection-key "$RESOLVED_COLLECTION_KEY"
 ```
 
 For a plan targeting the library root, use `--confirm --library-root`. The destination acknowledgement must match the plan. Zotero must support local write authorization and the user must approve that authorization in Zotero. Never update or delete existing records. If any outcome is partial or uncertain, inspect Zotero before retrying.

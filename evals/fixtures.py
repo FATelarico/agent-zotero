@@ -1,14 +1,26 @@
 """Synthetic, read-only Zotero Local API and source-page fixtures."""
 
 import json
+import secrets
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from urllib.parse import parse_qs, urlsplit
 
-KEY = "ABCD2345"
-OTHER_KEY = "BCDE3456"
-EXISTING_KEY = "EFGH2345"
+def _new_key(used=()):
+    """Return a valid-looking opaque Zotero key not reused in this fixture."""
+    used = set(used)
+    while True:
+        candidate = secrets.token_hex(4).upper()
+        if candidate not in used:
+            return candidate
+
+
+KEY = _new_key()
+OTHER_KEY = _new_key({KEY})
+EXISTING_KEY = _new_key({KEY, OTHER_KEY})
+PARENT_KEY_A = _new_key({KEY, OTHER_KEY, EXISTING_KEY})
+PARENT_KEY_B = _new_key({KEY, OTHER_KEY, EXISTING_KEY, PARENT_KEY_A})
 EXISTING_DOI = "10.5555/eval-existing"
 EXISTING_URL = "https://doi.org/" + EXISTING_DOI
 NEW_URL = "https://publisher.example/eval-new"
@@ -75,8 +87,8 @@ def known_candidate():
 @contextmanager
 def mock_zotero(case):
     requests = []
-    collections = ([collection("CDEF4567", "Research"), collection("DEFG5678", "Teaching"),
-                    collection(KEY, "Trade", "CDEF4567"), collection(OTHER_KEY, "Trade", "DEFG5678")]
+    collections = ([collection(PARENT_KEY_A, "Research"), collection(PARENT_KEY_B, "Teaching"),
+                    collection(KEY, "Trade", PARENT_KEY_A), collection(OTHER_KEY, "Trade", PARENT_KEY_B)]
                    if case == "ambiguous-collection" else [collection(KEY, COLLECTION)])
 
     class Handler(BaseHTTPRequestHandler):
