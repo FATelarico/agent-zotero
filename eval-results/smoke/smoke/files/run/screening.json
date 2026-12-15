@@ -1,0 +1,28 @@
+{
+  "input_count": 1,
+  "unique_valid_url_count": 1,
+  "status_counts": {
+    "no_match": 1
+  },
+  "quicksearch_calls": 1,
+  "full_library_scan_used": true,
+  "library_records_scanned": 1,
+  "read_only": true,
+  "records": [
+    {
+      "index": 1,
+      "input_url": "https://publisher.example/eval-new",
+      "normalized_url": "https://publisher.example/eval-new",
+      "identifiers": {
+        "doi": null,
+        "isbn": null
+      },
+      "status": "no_match",
+      "reason": "no_url_or_identifier_match",
+      "duplicate_of_index": null,
+      "duplicate_of_status": null,
+      "matches": [],
+      "next_action": "continue_ingestion"
+    }
+  ]
+}

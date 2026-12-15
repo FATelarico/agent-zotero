@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0",
+  "workflow": "zotero_url_ingestion",
+  "work_dir": "/tmp/agent-zotero-eval-m_c0c_3i/existing",
+  "destination": {
+    "type": "library_root",
+    "collection_key": null,
+    "collection_name": null
+  },
+  "options": {
+    "include_subcollections": false,
+    "bib_file": null,
+    "target_item_type": null
+  },
+  "input_count": 1,
+  "screening_status_counts": {
+    "existing_exact": 1
+  },
+  "stages": {
+    "screen": {
+      "status": "complete",
+      "screening_file": "/tmp/agent-zotero-eval-m_c0c_3i/existing/screening.json",
+      "research_queue_file": "/tmp/agent-zotero-eval-m_c0c_3i/existing/research-queue.json",
+      "unresolved_unique_url_count": 0
+    }
+  }
+}

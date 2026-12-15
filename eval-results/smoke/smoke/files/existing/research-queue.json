@@ -1,0 +1,13 @@
+{
+  "schema_version": "1.0",
+  "work_dir": "/tmp/agent-zotero-eval-m_c0c_3i/existing",
+  "unresolved_unique_url_count": 0,
+  "items": [],
+  "instructions": [
+    "Use Codex's available browsing/page-inspection tools to inspect each queued URL.",
+    "Do not research URLs classified existing_exact unless the user asks to audit them.",
+    "For each queued URL, search Zotero by exact title and corroborating metadata before doing deeper metadata resolution.",
+    "Write provenance-aware candidates to candidates.json; preserve the original input_url from this queue.",
+    "Do not create or modify Zotero records during source inspection."
+  ]
+}

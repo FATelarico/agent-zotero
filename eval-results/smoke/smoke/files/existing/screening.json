@@ -1,0 +1,42 @@
+{
+  "input_count": 1,
+  "unique_valid_url_count": 1,
+  "status_counts": {
+    "existing_exact": 1
+  },
+  "quicksearch_calls": 1,
+  "full_library_scan_used": false,
+  "library_records_scanned": 0,
+  "read_only": true,
+  "records": [
+    {
+      "index": 1,
+      "input_url": "https://doi.org/10.5555/eval-existing",
+      "normalized_url": "https://doi.org/10.5555/eval-existing",
+      "identifiers": {
+        "doi": "10.5555/eval-existing",
+        "isbn": null
+      },
+      "status": "existing_exact",
+      "reason": "exact_doi",
+      "duplicate_of_index": null,
+      "duplicate_of_status": null,
+      "matches": [
+        {
+          "item_key": "MGSU6YNI",
+          "title": "An Earlier Synthetic Trade Study",
+          "authors": [
+            "Alex Kim"
+          ],
+          "year": "2023",
+          "item_type": "journalArticle",
+          "doi": "10.5555/eval-existing",
+          "isbn": null,
+          "url": "https://publisher.example/eval-existing",
+          "match_type": "doi"
+        }
+      ],
+      "next_action": "skip_existing"
+    }
+  ]
+}

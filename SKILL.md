@@ -42,17 +42,17 @@ Match the requested name to one collection. Use the exact key and name. If sever
 
 ### 2. Screen URLs before browsing
 
-Create a new, unique work directory for this ingestion run in the current runtime’s writable working area. Do not reuse a previous run directory. Prefer a relative path when the runtime provides a restricted scratch workspace. Put one URL per line in `urls.txt` if the user supplied URLs in chat, or use repeated `--url` options.
+Create a new, unique work directory for this ingestion run in the current runtime’s writable working area. Do not reuse a previous run directory. Prefer a relative path when the runtime provides a restricted scratch workspace. For URLs supplied in chat, pass each URL directly with `--url` (repeat the option for multiple URLs). Use `--urls-file` only when the file already exists or after actually creating it with one URL per line.
 
 ```sh
 python3 scripts/ingest_urls.py screen \
-  --urls-file urls.txt \
+  --url "$INPUT_URL" \
   --work-dir zotero-ingest-trade-001 \
   --collection-key "$RESOLVED_COLLECTION_KEY" \
   --collection-name "$RESOLVED_COLLECTION_NAME"
 ```
 
-Set `RESOLVED_COLLECTION_KEY` and `RESOLVED_COLLECTION_NAME` from the exact result of the collection lookup; never copy an example key or reuse a key from another run. If the name is ambiguous, ask the user and do not run the screen stage until the destination is resolved. If no collection was specified, omit the collection options. The screen stage writes `screening.json`, `research-queue.json`, and `manifest.json` inside the work directory. It calls only the local Zotero API and does not fetch the supplied pages.
+Replace `$INPUT_URL` with the actual supplied URL. Set `RESOLVED_COLLECTION_KEY` and `RESOLVED_COLLECTION_NAME` from the exact result of the collection lookup; never copy an example key or reuse a key from another run. If the name is ambiguous, ask the user and do not run the screen stage until the destination is resolved. If no collection was specified, omit the collection options. The screen stage writes `screening.json`, `research-queue.json`, and `manifest.json` inside the work directory. It calls only the local Zotero API and does not fetch the supplied pages.
 
 Read `<work-dir>/research-queue.json` after screening. Do not call a browsing tool before the screen command has completed successfully and its research queue has been inspected. Browse only URLs listed in that queue. If it is empty, report the existing exact matches, duplicate inputs, and invalid URLs; do not browse or continue to create records for those inputs.
 
@@ -118,7 +118,7 @@ For a plan targeting the library root, use `--confirm --library-root`. The desti
 
 - Diagnostics: `python3 scripts/zotero_local.py diagnose --json`
 - Library discovery: `list-items`, `list-collections`, `list-tags`, `get-item ITEM_KEY`, `children ITEM_KEY`
-- URL screening only: `python3 scripts/zotero_local.py check-urls --urls-file urls.txt --json`
+- URL screening only: `python3 scripts/zotero_local.py check-urls --url "$INPUT_URL" --json` (use the actual URL; repeat `--url` for multiple URLs, or use `--urls-file` with an existing file).
 - Search: `search "exact phrase"`, `search --doi DOI`, `search --identifier IDENTIFIER`; use `--qmode everything` only for intentional indexed full-text searching.
 - Full text: `fulltext ITEM_KEY` retrieves Zotero-indexed text only; it does not download PDFs or establish that a full paper was read.
 - Export: `export --format bibtex|ris ...`; distinguish verified Better BibTeX keys from standard Zotero-generated keys.

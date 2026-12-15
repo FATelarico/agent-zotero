@@ -1,0 +1,326 @@
+{
+  "schema_version": "1.0",
+  "scope": {
+    "mode": "collection",
+    "collection_key": "XLXGRPCS",
+    "collection_path": "International Trade",
+    "include_subcollections": false,
+    "collections_included": [
+      {
+        "key": "XLXGRPCS",
+        "path": "International Trade"
+      }
+    ]
+  },
+  "corpus": {
+    "records_returned": 1,
+    "bibliographic_records_profiled": 1,
+    "excluded_non_bibliographic_records": 0
+  },
+  "target_item_type": "journalArticle",
+  "comparable_item_types": [
+    "journalArticle",
+    "preprint",
+    "conferencePaper",
+    "magazineArticle",
+    "newspaperArticle"
+  ],
+  "relevant_comparators": {
+    "journalArticle": {
+      "record_count": 1,
+      "field_frequency": {
+        "date": {
+          "count": 1,
+          "share": 1.0
+        },
+        "DOI": {
+          "count": 1,
+          "share": 1.0
+        },
+        "issue": {
+          "count": 1,
+          "share": 1.0
+        },
+        "pages": {
+          "count": 1,
+          "share": 1.0
+        },
+        "publicationTitle": {
+          "count": 1,
+          "share": 1.0
+        },
+        "title": {
+          "count": 1,
+          "share": 1.0
+        },
+        "url": {
+          "count": 1,
+          "share": 1.0
+        },
+        "volume": {
+          "count": 1,
+          "share": 1.0
+        }
+      },
+      "style_relevant_value_examples": {
+        "DOI": [
+          "10.5555/eval-existing"
+        ],
+        "date": [
+          "2023-02-01"
+        ],
+        "issue": [
+          "1"
+        ],
+        "pages": [
+          "1-15"
+        ],
+        "publicationTitle": [
+          "Journal of Synthetic Trade Studies"
+        ],
+        "url": [
+          "https://publisher.example/eval-existing"
+        ],
+        "volume": [
+          "11"
+        ]
+      },
+      "examples": [
+        {
+          "item_key": "MGSU6YNI",
+          "item_type": "journalArticle",
+          "title": "An Earlier Synthetic Trade Study",
+          "creators": [
+            {
+              "name": "Alex Kim",
+              "creator_type": "author"
+            }
+          ],
+          "date": "2023-02-01",
+          "doi": "10.5555/eval-existing",
+          "present_native_fields": [
+            "DOI",
+            "date",
+            "issue",
+            "pages",
+            "publicationTitle",
+            "title",
+            "url",
+            "volume"
+          ],
+          "style_relevant_values": {
+            "DOI": "10.5555/eval-existing",
+            "date": "2023-02-01",
+            "issue": "1",
+            "pages": "1-15",
+            "publicationTitle": "Journal of Synthetic Trade Studies",
+            "url": "https://publisher.example/eval-existing",
+            "volume": "11"
+          }
+        }
+      ]
+    }
+  },
+  "zotero_native_profile": {
+    "record_count": 1,
+    "item_type_counts": {
+      "journalArticle": 1
+    },
+    "creator_role_counts": {
+      "author": 1
+    },
+    "creator_name_forms": {
+      "corporate_literal_creator_count": 0,
+      "personal_name_creator_count": 1
+    },
+    "by_item_type": {
+      "journalArticle": {
+        "record_count": 1,
+        "field_frequency": {
+          "date": {
+            "count": 1,
+            "share": 1.0
+          },
+          "DOI": {
+            "count": 1,
+            "share": 1.0
+          },
+          "issue": {
+            "count": 1,
+            "share": 1.0
+          },
+          "pages": {
+            "count": 1,
+            "share": 1.0
+          },
+          "publicationTitle": {
+            "count": 1,
+            "share": 1.0
+          },
+          "title": {
+            "count": 1,
+            "share": 1.0
+          },
+          "url": {
+            "count": 1,
+            "share": 1.0
+          },
+          "volume": {
+            "count": 1,
+            "share": 1.0
+          }
+        },
+        "style_relevant_value_examples": {
+          "DOI": [
+            "10.5555/eval-existing"
+          ],
+          "date": [
+            "2023-02-01"
+          ],
+          "issue": [
+            "1"
+          ],
+          "pages": [
+            "1-15"
+          ],
+          "publicationTitle": [
+            "Journal of Synthetic Trade Studies"
+          ],
+          "url": [
+            "https://publisher.example/eval-existing"
+          ],
+          "volume": [
+            "11"
+          ]
+        },
+        "examples": [
+          {
+            "item_key": "MGSU6YNI",
+            "item_type": "journalArticle",
+            "title": "An Earlier Synthetic Trade Study",
+            "creators": [
+              {
+                "name": "Alex Kim",
+                "creator_type": "author"
+              }
+            ],
+            "date": "2023-02-01",
+            "doi": "10.5555/eval-existing",
+            "present_native_fields": [
+              "DOI",
+              "date",
+              "issue",
+              "pages",
+              "publicationTitle",
+              "title",
+              "url",
+              "volume"
+            ],
+            "style_relevant_values": {
+              "DOI": "10.5555/eval-existing",
+              "date": "2023-02-01",
+              "issue": "1",
+              "pages": "1-15",
+              "publicationTitle": "Journal of Synthetic Trade Studies",
+              "url": "https://publisher.example/eval-existing",
+              "volume": "11"
+            }
+          }
+        ]
+      }
+    },
+    "native_to_bibtex_field_mapping_hints": {
+      "title": [
+        "title"
+      ],
+      "creators": [
+        "author",
+        "editor",
+        "translator"
+      ],
+      "date": [
+        "date",
+        "year"
+      ],
+      "DOI": [
+        "doi"
+      ],
+      "ISBN": [
+        "isbn"
+      ],
+      "ISSN": [
+        "issn"
+      ],
+      "url": [
+        "url"
+      ],
+      "publicationTitle": [
+        "journal/journaltitle",
+        "booktitle (depending on item type)"
+      ],
+      "publisher": [
+        "publisher"
+      ],
+      "institution": [
+        "institution",
+        "organization"
+      ],
+      "reportNumber": [
+        "number"
+      ],
+      "volume": [
+        "volume"
+      ],
+      "issue": [
+        "number"
+      ],
+      "pages": [
+        "pages"
+      ],
+      "edition": [
+        "edition"
+      ],
+      "place": [
+        "location/address"
+      ],
+      "language": [
+        "language"
+      ],
+      "abstractNote": [
+        "abstract"
+      ],
+      "shortTitle": [
+        "shorttitle"
+      ],
+      "extra": [
+        "varies; inspect Zotero/Better BibTeX export"
+      ]
+    },
+    "notes": [
+      "Field frequencies describe the selected corpus, not mandatory Zotero fields.",
+      "A low-frequency field may still be required for a specific publication type.",
+      "Values shown are limited examples; abstracts, notes, and full text are not emitted.",
+      "Zotero-native metadata is separate from BibTeX export conventions and from a supplied .bib file."
+    ]
+  },
+  "better_bibtex_export_profile": {
+    "status": "skipped_by_request",
+    "citation_key_mode": null,
+    "profile": null,
+    "warnings": []
+  },
+  "supplied_bibtex_file_profile": {
+    "status": "not_supplied",
+    "profile": null,
+    "warnings": []
+  },
+  "warnings": [],
+  "interpretation_rules": [
+    "Use the selected collection as the reference corpus when a collection key is supplied; otherwise use the whole library.",
+    "Prefer same-item-type comparators. Related types are secondary examples, not interchangeable templates.",
+    "Treat field frequencies as descriptive evidence, not mandatory schemas.",
+    "Keep Zotero-native metadata, Better BibTeX output conventions, and supplied references.bib conventions separate.",
+    "Never infer a verified existing citation key from standard Zotero-generated export keys.",
+    "Do not send this library-derived profile or example records to external services."
+  ]
+}

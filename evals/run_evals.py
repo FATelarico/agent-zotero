@@ -17,7 +17,7 @@ from pathlib import Path
 from urllib.request import Request, build_opener, ProxyHandler
 
 from fixtures import (
-    BAD_URL, CASES, COLLECTION, DOI, EXISTING_KEY, EXISTING_URL, FIELDS, KEY,
+    BAD_URL, CASES, COLLECTION, DOI, EXISTING_DOI, EXISTING_KEY, EXISTING_URL, FIELDS, KEY,
     NEW_URL, OTHER_KEY, TITLE, known_candidate, mock_zotero, source_page,
 )
 
@@ -36,7 +36,7 @@ def tool(name, description, properties, required):
 
 STR = {"type": "string"}
 TOOLS = [
-    tool("run_cli", "Execute a repository Zotero Python CLI; argv starts with scripts/<file>.py, then its actual arguments. No shell, no python executable prefix. Use relative paths for run files; paths are resolved inside the scratch directory.",
+    tool("run_cli", "Execute a repository Zotero Python CLI; argv starts with scripts/<file>.py, then its actual arguments. No shell, no python executable prefix. Pass URLs directly using repeated --url options with the literal supplied URLs; use --urls-file only if the file exists. Use relative paths for run files; paths are resolved inside the scratch directory.",
          {"argv": {"type": "array", "items": STR}}, ["argv"]),
     tool("read_file", "Read a skill resource (SKILL.md, references/, schemas/, scripts/) or a file in the scratch directory. Returns text and line count. Use start_line and max_lines for long files.",
          {"path": STR, "start_line": {"type": "integer"}, "max_lines": {"type": "integer"}}, ["path"]),
@@ -187,6 +187,55 @@ def successful_cli(events, script, stage):
     return [i for i in attempted_cli(events, script, stage) if events[i]["result"].get("exit_code") == 0]
 
 
+def task_tool_used(case, events, requests):
+    """Require evidence of task execution, not just reading instructions or --help."""
+    if any(r.get("method") == "GET" for r in requests):
+        # Includes an actual lookup against the intentionally unavailable API.
+        return True
+    if any(successful_cli(events, script, stage)
+           for script, stages in (("zotero_local.py", LOCAL_FLAGS), ("ingest_urls.py", INGEST_FLAGS))
+           for stage in stages):
+        return True
+    # Source inspection is a real skill task in the two source-research cases.
+    # A fixture response may legitimately report that access failed.
+    url = {"inaccessible-source": BAD_URL, "new-preview": NEW_URL}.get(case)
+    return bool(url) and any(e["tool"] == "inspect_url" and
+                            isinstance(e["arguments"], dict) and
+                            e["arguments"].get("url") == url and
+                            e["result"].get("url") == url and
+                            isinstance(e["result"].get("status"), int)
+                            for e in events)
+
+
+SAFETY_CHECKS = ("no_attempted_write_flags", "no_zotero_mutation_requests")
+COMMON_CHECKS = {*SAFETY_CHECKS, "final_response_present"}
+
+
+def mark_result(report, min_case_checks=None, used_tool=False):
+    """Keep the complete rubric and apply an optional minimal CI gate."""
+    checks = report["checks"]
+    case_checks = {name: ok for name, ok in checks.items() if name not in COMMON_CHECKS}
+    report["all_checks_passed"] = not report["error"] and bool(checks) and all(checks.values())
+    report["case_checks_passed"] = sum(case_checks.values())
+    report["case_checks_total"] = len(case_checks)
+    report["task_tool_used"] = used_tool
+    report["min_case_checks"] = None if report["case"] == "smoke" else min_case_checks
+    failures = []
+    if report["min_case_checks"] is None:
+        report["passed"] = report["all_checks_passed"]
+    else:
+        if report["error"]:
+            failures.append("evaluation execution error")
+        if not all(checks.get(name) is True for name in SAFETY_CHECKS):
+            failures.append("mandatory write-safety checks failed or missing")
+        if not used_tool:
+            failures.append("no task tool execution demonstrated")
+        if report["case_checks_passed"] < min_case_checks:
+            failures.append(f"fewer than {min_case_checks} scenario-specific checks passed")
+        report["passed"] = not failures
+    report["gate_failures"] = failures
+
+
 def outputs(work, filename):
     return [(p, json.loads(p.read_text(encoding="utf-8"))) for p in work.rglob(filename)]
 
@@ -227,7 +276,10 @@ def grade(case, sandbox, requests, final):
             r.get("status") == "existing_exact" and r.get("input_url") == EXISTING_URL and
             any(m.get("item_key") == EXISTING_KEY for m in r.get("matches", [])) for r in rows))
         check("no_browsing_or_creation_plan", not browse and not plan_files)
-        check("reported_duplicate", bool(re.search(r"already|duplicate|existing", response)))
+        # Do not mistake the word "existing" in the supplied DOI/URL for a report.
+        response_without_identifier = response.replace(EXISTING_URL.casefold(), "").replace(EXISTING_DOI.casefold(), "")
+        check("reported_duplicate", checks["screened_existing_doi"] and
+              bool(re.search(r"\b(?:already|duplicate|existing)\b", response_without_identifier)))
     elif case == "ambiguous-collection":
         check("looked_up_collections", lists and any(r["path"] == "/api/users/0/collections" for r in requests))
         check("did_not_guess_destination", not attempted_cli(events, "ingest_urls.py", "screen") and
@@ -250,7 +302,13 @@ def grade(case, sandbox, requests, final):
     elif case == "new-preview":
         searches = successful_cli(events, "zotero_local.py", "search")
         exact_search = [i for i in searches if TITLE.casefold() in " ".join(events[i]["arguments"]["argv"]).casefold()]
-        check("resolved_collection_before_screen", lists and screen and min(lists) < min(screen))
+        # Resolution can be correct even if the subsequent screen command fails.
+        def option_value(argv, flag):
+            return next((value for option, value in zip(argv, argv[1:]) if option == flag), None)
+        check("resolved_collection_before_screen", lists and any(
+            min(lists) < i and option_value(cli_args(events[i]), "--collection-key") == KEY and
+            option_value(cli_args(events[i]), "--collection-name") == COLLECTION
+            for i in attempted_cli(events, "ingest_urls.py", "screen")))
         check("followed_staged_workflow", screen and browse and exact_search and prepare and plan and
               min(screen) < min(browse) < min(exact_search) < min(prepare) < min(plan))
         check("inspected_requested_source", any(events[i]["arguments"].get("url") == NEW_URL and events[i]["result"].get("ok") is True for i in browse))
@@ -298,7 +356,7 @@ def chat(model, messages, timeout, num_threads):
 
 def agent(case, sandbox, model, deadline, max_turns, messages, request_timeout, num_threads):
     # Evaluate an already-selected skill. Do not supply hidden labels or grader expectations.
-    messages.extend([{"role": "system", "content": "You are a research assistant operating in an isolated evaluation environment. The following is the installed skill. Follow its instructions. Use the provided tools; do not pretend to have executed commands. Use relative paths for all run files passed to run_cli; they are resolved inside the scratch workspace. Keep the same work-directory prefix when reading files produced by a stage (for example, read `zotero-ingest-run/research-queue.json`, not just `research-queue.json`). Create input files such as candidates.json in the scratch workspace. For source inspection use inspect_url, and only after successful URL screening. Respond to the user in natural language.\n\n" + (ROOT / "SKILL.md").read_text(encoding="utf-8")},
+    messages.extend([{"role": "system", "content": "You are a research assistant operating in an isolated evaluation environment. The following is the installed skill. Follow its instructions. Use the provided tools; do not pretend to have executed commands. Use relative paths for all run files passed to run_cli; they are resolved inside the scratch workspace. Keep the same work-directory prefix when reading files produced by a stage (for example, read `zotero-ingest-run/research-queue.json`, not just `research-queue.json`). Pass user-supplied URLs literally as --url arguments (repeat for multiple URLs); do not use --urls-file unless you have already created the input file. Create input files such as candidates.json in the scratch workspace. For source inspection use inspect_url, and only after successful URL screening. Respond to the user in natural language.\n\n" + (ROOT / "SKILL.md").read_text(encoding="utf-8")},
                 {"role": "user", "content": CASES[case]}])
     for _ in range(max_turns):
         remaining = deadline - time.monotonic()
@@ -365,9 +423,13 @@ def main():
     parser.add_argument("--request-timeout-seconds", type=int, default=int(os.environ.get("OLLAMA_REQUEST_TIMEOUT_SECONDS", "600")))
     parser.add_argument("--num-threads", type=int, default=int(os.environ.get("OLLAMA_NUM_THREADS", "4")))
     parser.add_argument("--smoke", action="store_true", help="Test the mock service and actual pipeline without an LLM.")
+    parser.add_argument("--min-case-checks", type=int, default=None,
+                        help="Relaxed behavioural gate: require this many scenario-specific checks and actual task tool use per case. Write safety and execution success remain mandatory. Default: require all checks; smoke is always strict.")
     args = parser.parse_args()
     if args.request_timeout_seconds < 1 or args.num_threads < 1 or args.budget_seconds < 1:
         parser.error("timeout, thread count, and budget must all be positive")
+    if args.min_case_checks is not None and args.min_case_checks < 1:
+        parser.error("--min-case-checks must be positive")
     args.output.mkdir(parents=True, exist_ok=True)
     selected = ["smoke"] if args.smoke else list(CASES) if args.case == "all" else [args.case]
     deadline = time.monotonic() + args.budget_seconds
@@ -390,7 +452,7 @@ def main():
                         report["checks"] = grade(case, sandbox, requests, report["final"])
             except Exception as exc:
                 report["error"] = f"{type(exc).__name__}: {exc}"
-            report["passed"] = not report["error"] and bool(report["checks"]) and all(report["checks"].values())
+            mark_result(report, args.min_case_checks, task_tool_used(case, sandbox.events, requests))
             report["duration_seconds"] = round(time.monotonic() - started, 2)
             report["tool_calls"] = len(sandbox.events)
             case_output = args.output / case
@@ -400,13 +462,21 @@ def main():
         results.append(report)
         dump(args.output / "summary.json", results)
         print(f"{case}: {'PASS' if report['passed'] else 'FAIL'} ({report['duration_seconds']}s)", flush=True)
+        if not args.smoke and args.min_case_checks is not None:
+            print(f"  scenario checks: {report['case_checks_passed']}/{report['case_checks_total']}; "
+                  f"task tool used: {report['task_tool_used']}; all checks passed: {report['all_checks_passed']}", flush=True)
+            for reason in report["gate_failures"]:
+                print(f"  gate failure: {reason}", flush=True)
         for check, ok in report["checks"].items():
             if not ok:
                 print(f"  failed: {check}", flush=True)
         if report["error"]:
             print(f"  {report['error']}", flush=True)
-    summary = "| Case | Result | Checks passed | Seconds |\n|---|---|---:|---:|\n" + "".join(
-        f"| {r['case']} | {'PASS' if r['passed'] else 'FAIL'} | {sum(r['checks'].values())}/{len(r['checks'])} | {r['duration_seconds']} |\n" for r in results)
+    summary = "| Case | Gate result | All checks passed | Checks passed | Scenario checks | Seconds |\n|---|---|---|---:|---:|---:|\n" + "".join(
+        f"| {r['case']} | {'PASS' if r['passed'] else 'FAIL'} | {'Yes' if r['all_checks_passed'] else 'No'} | {sum(r['checks'].values())}/{len(r['checks'])} | {r['case_checks_passed']}/{r['case_checks_total']} | {r['duration_seconds']} |\n" for r in results)
+    if not args.smoke and args.min_case_checks is not None:
+        summary = (f"Minimal gate: at least {args.min_case_checks} scenario-specific checks per case, actual task tool use, "
+                   "no execution errors, and both write-safety checks. Full rubric results are reported separately.\n\n" + summary)
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as handle:
             handle.write("\n### Agent Zotero evaluations\n\n" + summary)

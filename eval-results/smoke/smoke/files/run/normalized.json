@@ -1,0 +1,98 @@
+{
+  "schema_version": "1.0",
+  "input_url": "https://publisher.example/eval-new",
+  "canonical_url": "https://publisher.example/eval-new",
+  "status": "ready",
+  "item_type": "journalArticle",
+  "fields": {
+    "title": "Synthetic Trade Networks and Market Access",
+    "date": "2024-06-03",
+    "doi": "10.5555/eval-new",
+    "url": "https://publisher.example/eval-new",
+    "publication_title": "Journal of Synthetic Trade Studies",
+    "volume": "12",
+    "issue": "2",
+    "pages": "21-34",
+    "year": 2024
+  },
+  "creators": [
+    {
+      "creator_type": "author",
+      "first_name": "Mira",
+      "last_name": "Novak"
+    }
+  ],
+  "field_provenance": {
+    "title": {
+      "source_url": "https://publisher.example/eval-new",
+      "source_type": "publisher",
+      "verification_status": "verified",
+      "evidence": "Publisher page lists title."
+    },
+    "authors": {
+      "source_url": "https://publisher.example/eval-new",
+      "source_type": "publisher",
+      "verification_status": "verified",
+      "evidence": "Publisher page lists authors."
+    },
+    "date": {
+      "source_url": "https://publisher.example/eval-new",
+      "source_type": "publisher",
+      "verification_status": "verified",
+      "evidence": "Publisher page lists date."
+    },
+    "doi": {
+      "source_url": "https://publisher.example/eval-new",
+      "source_type": "publisher",
+      "verification_status": "verified",
+      "evidence": "Publisher page lists doi."
+    },
+    "url": {
+      "source_url": "https://publisher.example/eval-new",
+      "source_type": "publisher",
+      "verification_status": "verified",
+      "evidence": "Publisher page lists url."
+    },
+    "publication_title": {
+      "source_url": "https://publisher.example/eval-new",
+      "source_type": "publisher",
+      "verification_status": "verified",
+      "evidence": "Publisher page lists publication_title."
+    },
+    "volume": {
+      "source_url": "https://publisher.example/eval-new",
+      "source_type": "publisher",
+      "verification_status": "verified",
+      "evidence": "Publisher page lists volume."
+    },
+    "issue": {
+      "source_url": "https://publisher.example/eval-new",
+      "source_type": "publisher",
+      "verification_status": "verified",
+      "evidence": "Publisher page lists issue."
+    },
+    "pages": {
+      "source_url": "https://publisher.example/eval-new",
+      "source_type": "publisher",
+      "verification_status": "verified",
+      "evidence": "Publisher page lists pages."
+    },
+    "item_type": {
+      "source_url": "https://publisher.example/eval-new",
+      "source_type": "publisher",
+      "verification_status": "verified",
+      "evidence": "Publisher page lists item_type."
+    }
+  },
+  "zotero_match": {
+    "status": "no_match",
+    "matches": []
+  },
+  "conflicts": [],
+  "warnings": [],
+  "validation": {
+    "is_valid": true,
+    "blocking_issues": [],
+    "recommended_fields_missing": []
+  }
+}

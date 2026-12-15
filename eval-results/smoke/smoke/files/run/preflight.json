@@ -1,0 +1,44 @@
+{
+  "ok": true,
+  "operation": "zotero_create_from_plan",
+  "dry_run": true,
+  "writes_performed": false,
+  "destination": {
+    "type": "collection",
+    "collection_key": "XLXGRPCS",
+    "collection_name": "International Trade"
+  },
+  "items": [
+    {
+      "input_index": 0,
+      "title": "Synthetic Trade Networks and Market Access",
+      "status": "would_create",
+      "proposed_zotero_item": {
+        "itemType": "journalArticle",
+        "title": "Synthetic Trade Networks and Market Access",
+        "date": "2024-06-03",
+        "DOI": "10.5555/eval-new",
+        "url": "https://publisher.example/eval-new",
+        "volume": "12",
+        "issue": "2",
+        "pages": "21-34",
+        "publicationTitle": "Journal of Synthetic Trade Studies",
+        "creators": [
+          {
+            "creatorType": "author",
+            "firstName": "Mira",
+            "lastName": "Novak"
+          }
+        ],
+        "collections": [
+          "XLXGRPCS"
+        ]
+      },
+      "provenance_warnings": []
+    }
+  ],
+  "candidate_count": 1,
+  "would_create_count": 1,
+  "created_count": 0,
+  "message": "Read-only preflight complete. Review each payload and destination. Rerun with --confirm and explicit destination acknowledgement to request Zotero's local write authorization."
+}

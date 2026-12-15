@@ -1,0 +1,170 @@
+{
+  "schema_version": "1.0",
+  "plan_type": "zotero_bibliographic_ingestion_review",
+  "read_only": true,
+  "writes_performed": false,
+  "destination": {
+    "type": "collection",
+    "collection_key": "XLXGRPCS",
+    "collection_name": "International Trade"
+  },
+  "style_profile_supplied": true,
+  "items_count": 1,
+  "action_counts": {
+    "ready_to_create": 1
+  },
+  "warnings": [],
+  "items": [
+    {
+      "input_index": 0,
+      "input_url": "https://publisher.example/eval-new",
+      "canonical_url": "https://publisher.example/eval-new",
+      "title": "Synthetic Trade Networks and Market Access",
+      "item_type": "journalArticle",
+      "metadata_status": "ready",
+      "duplicate_status": "no_match",
+      "existing_matches": [],
+      "destination": {
+        "type": "collection",
+        "collection_key": "XLXGRPCS",
+        "collection_name": "International Trade"
+      },
+      "style_guidance": {
+        "available": true,
+        "scope": {
+          "mode": "collection",
+          "collection_key": "XLXGRPCS",
+          "collection_path": "International Trade",
+          "include_subcollections": false,
+          "collections_included": [
+            {
+              "key": "XLXGRPCS",
+              "path": "International Trade"
+            }
+          ]
+        },
+        "target_item_type": "journalArticle",
+        "comparable_item_types": [
+          "journalArticle",
+          "preprint",
+          "conferencePaper",
+          "magazineArticle",
+          "newspaperArticle"
+        ],
+        "comparator_sample_counts": {
+          "journalArticle": 1
+        },
+        "zotero_profile_status": "available",
+        "better_bibtex_status": "skipped_by_request",
+        "bib_file_status": "not_supplied",
+        "warnings": []
+      },
+      "proposed_zotero_item": {
+        "itemType": "journalArticle",
+        "title": "Synthetic Trade Networks and Market Access",
+        "date": "2024-06-03",
+        "DOI": "10.5555/eval-new",
+        "url": "https://publisher.example/eval-new",
+        "volume": "12",
+        "issue": "2",
+        "pages": "21-34",
+        "publicationTitle": "Journal of Synthetic Trade Studies",
+        "creators": [
+          {
+            "creatorType": "author",
+            "firstName": "Mira",
+            "lastName": "Novak"
+          }
+        ],
+        "collections": [
+          "XLXGRPCS"
+        ]
+      },
+      "zotero_payload_status": "provisional_mapping_requires_item_schema_validation",
+      "proposed_bibtex": null,
+      "citation_key": {
+        "value": null,
+        "status": "not_requested",
+        "source": null
+      },
+      "field_provenance": {
+        "title": {
+          "source_url": "https://publisher.example/eval-new",
+          "source_type": "publisher",
+          "verification_status": "verified",
+          "evidence": "Publisher page lists title."
+        },
+        "authors": {
+          "source_url": "https://publisher.example/eval-new",
+          "source_type": "publisher",
+          "verification_status": "verified",
+          "evidence": "Publisher page lists authors."
+        },
+        "date": {
+          "source_url": "https://publisher.example/eval-new",
+          "source_type": "publisher",
+          "verification_status": "verified",
+          "evidence": "Publisher page lists date."
+        },
+        "doi": {
+          "source_url": "https://publisher.example/eval-new",
+          "source_type": "publisher",
+          "verification_status": "verified",
+          "evidence": "Publisher page lists doi."
+        },
+        "url": {
+          "source_url": "https://publisher.example/eval-new",
+          "source_type": "publisher",
+          "verification_status": "verified",
+          "evidence": "Publisher page lists url."
+        },
+        "publication_title": {
+          "source_url": "https://publisher.example/eval-new",
+          "source_type": "publisher",
+          "verification_status": "verified",
+          "evidence": "Publisher page lists publication_title."
+        },
+        "volume": {
+          "source_url": "https://publisher.example/eval-new",
+          "source_type": "publisher",
+          "verification_status": "verified",
+          "evidence": "Publisher page lists volume."
+        },
+        "issue": {
+          "source_url": "https://publisher.example/eval-new",
+          "source_type": "publisher",
+          "verification_status": "verified",
+          "evidence": "Publisher page lists issue."
+        },
+        "pages": {
+          "source_url": "https://publisher.example/eval-new",
+          "source_type": "publisher",
+          "verification_status": "verified",
+          "evidence": "Publisher page lists pages."
+        },
+        "item_type": {
+          "source_url": "https://publisher.example/eval-new",
+          "source_type": "publisher",
+          "verification_status": "verified",
+          "evidence": "Publisher page lists item_type."
+        }
+      },
+      "conflicts": [],
+      "validation": {
+        "is_valid": true,
+        "blocking_issues": [],
+        "recommended_fields_missing": []
+      },
+      "warnings": [],
+      "recommended_action": "ready_to_create",
+      "rationale": "Metadata is marked ready and duplicate screening found no sufficiently strong match."
+    }
+  ],
+  "review_instructions": [
+    "Review source provenance, conflicts, existing matches, and destination before accepting any proposed record.",
+    "Only ready_to_create items are eligible for a subsequent authorized write stage.",
+    "needs_review items may include draft payloads for inspection but must not be written.",
+    "Proposed generated citation keys are not verified Better BibTeX keys.",
+    "This plan is not an API write payload; no network or library operation was performed."
+  ]
+}

@@ -1,0 +1,107 @@
+{
+  "schema_version": "1.0",
+  "workflow": "zotero_url_ingestion",
+  "work_dir": "/tmp/agent-zotero-eval-m_c0c_3i/run",
+  "destination": {
+    "type": "collection",
+    "collection_key": "XLXGRPCS",
+    "collection_name": "International Trade"
+  },
+  "options": {
+    "include_subcollections": false,
+    "bib_file": null,
+    "target_item_type": "journalArticle"
+  },
+  "input_count": 1,
+  "screening_status_counts": {
+    "no_match": 1
+  },
+  "stages": {
+    "screen": {
+      "status": "complete",
+      "screening_file": "/tmp/agent-zotero-eval-m_c0c_3i/run/screening.json",
+      "research_queue_file": "/tmp/agent-zotero-eval-m_c0c_3i/run/research-queue.json",
+      "unresolved_unique_url_count": 1
+    },
+    "prepare": {
+      "status": "complete",
+      "candidate_file": "/tmp/agent-zotero-eval-m_c0c_3i/run/candidates.json",
+      "resolved_file": "/tmp/agent-zotero-eval-m_c0c_3i/run/resolved.json",
+      "normalized_file": "/tmp/agent-zotero-eval-m_c0c_3i/run/normalized.json",
+      "style_profile_file": "/tmp/agent-zotero-eval-m_c0c_3i/run/style-profile.json",
+      "normalized_record_count": 1,
+      "normalized_status_counts": {
+        "ready": 1
+      },
+      "stage_results": [
+        {
+          "stage": "metadata_resolve",
+          "return_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "command": [
+            "/usr/bin/python3",
+            "/home/ashtar/Projects/agent-zotero/scripts/metadata_resolve.py",
+            "/tmp/agent-zotero-eval-m_c0c_3i/run/candidates.json",
+            "--output",
+            "/tmp/agent-zotero-eval-m_c0c_3i/run/resolved.json"
+          ]
+        },
+        {
+          "stage": "record_normalize",
+          "return_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "command": [
+            "/usr/bin/python3",
+            "/home/ashtar/Projects/agent-zotero/scripts/record_normalize.py",
+            "/tmp/agent-zotero-eval-m_c0c_3i/run/resolved.json",
+            "--output",
+            "/tmp/agent-zotero-eval-m_c0c_3i/run/normalized.json"
+          ]
+        },
+        {
+          "stage": "style_profile",
+          "return_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "command": [
+            "/usr/bin/python3",
+            "/home/ashtar/Projects/agent-zotero/scripts/style_profile.py",
+            "--collection-key",
+            "XLXGRPCS",
+            "--target-item-type",
+            "journalArticle",
+            "--skip-bibtex-export",
+            "--output",
+            "/tmp/agent-zotero-eval-m_c0c_3i/run/style-profile.json"
+          ]
+        }
+      ],
+      "style_scope": {
+        "mode": "collection",
+        "collection_key": "XLXGRPCS",
+        "collection_path": "International Trade",
+        "include_subcollections": false,
+        "collections_included": [
+          {
+            "key": "XLXGRPCS",
+            "path": "International Trade"
+          }
+        ]
+      },
+      "warnings": []
+    },
+    "plan": {
+      "status": "complete",
+      "plan_file": "/tmp/agent-zotero-eval-m_c0c_3i/run/ingestion-plan.json",
+      "preflight_file": "/tmp/agent-zotero-eval-m_c0c_3i/run/preflight.json",
+      "plan_action_counts": {
+        "ready_to_create": 1
+      },
+      "preflight_exit_code": 0,
+      "preflight_ok": true,
+      "preflight_writes_performed": false
+    }
+  }
+}

@@ -23,17 +23,17 @@ Resolve the requested collection name to one exact key. Ask if the name is ambig
 
 ### 2. Screen URLs before browsing
 
-Create a new, unique work directory for each run in the current runtime’s writable working area. Prefer a relative path when the runtime provides a restricted scratch workspace. For URLs supplied in chat, Codex can first write a temporary `urls.txt` file.
+Create a new, unique work directory for each run in the current runtime’s writable working area. Prefer a relative path when the runtime provides a restricted scratch workspace. For URLs supplied in chat, pass each URL directly with `--url` (repeat the option for multiple URLs).
 
 ```sh
 python3 "$SKILL_ROOT/scripts/ingest_urls.py" screen \
-  --urls-file urls.txt \
+  --url "$INPUT_URL" \
   --work-dir zotero-ingest-trade-001 \
   --collection-key "$RESOLVED_COLLECTION_KEY" \
   --collection-name "$RESOLVED_COLLECTION_NAME"
 ```
 
-Set `RESOLVED_COLLECTION_KEY` and `RESOLVED_COLLECTION_NAME` from the exact collection lookup result. If the name is ambiguous, ask the user and do not run screening until it is resolved. Use repeated `--url "https://..."` options instead of `--urls-file` if convenient. Omit the collection options when no collection was specified.
+Replace `$INPUT_URL` with the actual supplied URL. Set `RESOLVED_COLLECTION_KEY` and `RESOLVED_COLLECTION_NAME` from the exact collection lookup result. If the name is ambiguous, ask the user and do not run screening until it is resolved. Use `--urls-file` only for an existing file or after creating it with one URL per line. Omit the collection options when no collection was specified.
 
 The screen stage writes the following files inside the work directory:
 - `screening.json`: local URL/identifier match results.
@@ -116,7 +116,7 @@ python3 "$SKILL_ROOT/scripts/zotero_local.py" check-urls \
   --json
 ```
 
-Or provide one URL per line in a UTF-8 text file. Blank lines and lines beginning with `#` are ignored:
+Alternatively, use an existing UTF-8 text file with one URL per line, or create it before running the command. Blank lines and lines beginning with `#` are ignored:
 
 ```sh
 python3 "$SKILL_ROOT/scripts/zotero_local.py" check-urls --urls-file urls.txt --json

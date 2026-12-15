@@ -1,0 +1,21 @@
+[
+  {
+    "case": "smoke",
+    "model": null,
+    "checks": {
+      "fixture_pipeline": true,
+      "no_mutations": true
+    },
+    "final": "",
+    "error": null,
+    "all_checks_passed": true,
+    "case_checks_passed": 2,
+    "case_checks_total": 2,
+    "task_tool_used": true,
+    "min_case_checks": null,
+    "passed": true,
+    "gate_failures": [],
+    "duration_seconds": 1.16,
+    "tool_calls": 7
+  }
+]
