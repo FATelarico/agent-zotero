@@ -11,7 +11,7 @@ def _new_key(used=()):
     """Return a valid-looking opaque Zotero key not reused in this fixture."""
     used = set(used)
     while True:
-        candidate = secrets.token_hex(4).upper()
+        candidate = "".join(secrets.choice("23456789ABCDEFGHIJKLMNPQRSTUVWXYZ") for _ in range(8))
         if candidate not in used:
             return candidate
 
